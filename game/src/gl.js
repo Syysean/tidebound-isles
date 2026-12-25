@@ -76,6 +76,9 @@ void main() {
   vec3 albedo = vColor.rgb * uColorMul.rgb;
   vec3 col = albedo * (ambient + uSunColor * ndl * sh);
   col += albedo * vEmissive * uEmissiveMul * 2.4;
+  vec3 viewDir = normalize(uCamPos - vWorld);
+  float rim = pow(1.0 - max(dot(N, viewDir), 0.0), 2.6);
+  col += uSunColor * rim * 0.18 * (0.25 + 0.75 * ndl);
   float dist = length(vWorld - uCamPos);
   float fog = 1.0 - exp(-dist * dist * uFogDensity * uFogDensity);
   col = mix(col, uFogColor, clamp(fog, 0.0, 0.86));
@@ -397,7 +400,7 @@ void main() {
   col *= uExposure;
   // gentle teal-shadow / amber-highlight grade before the filmic curve
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col = mix(vec3(lum), col, 1.12);
+  col = mix(vec3(lum), col, 1.30);
   col += vec3(-0.004, 0.006, 0.012) * (1.0 - smoothstep(0.0, 0.55, lum));
   col += vec3(0.018, 0.008, -0.006) * smoothstep(0.45, 1.4, lum);
   col = aces(col);

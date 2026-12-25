@@ -1059,11 +1059,22 @@
     return mb;
   }
 
+  function messageBottleMesh() {
+    const mb = new TIDE.MeshBuilder();
+    const glass = col('#2b9a8b'), glass2 = col('#9ef8e4'), cork = col('#c99b54'), paper = col('#fff1cf');
+    mb.cylinder([0, 0, 0], 0.17, 0.22, 0.68, 7, glass, { topColor: glass2, emissive: 0.28 });
+    mb.cylinder([0, 0.68, 0], 0.09, 0.09, 0.22, 6, glass, { topColor: glass2 });
+    mb.cylinder([0, 0.9, 0], 0.12, 0.12, 0.12, 6, cork);
+    mb.box([0, 0.36, -0.08], [0.23, 0.34, 0.04], paper, { rotY: 0.2 });
+    return mb;
+  }
+
   TIDE.Models = {
     limb, frame, palmTree, roundTree, pineTree, bush, rock, cottage, dock, mailbox,
     buildEnvelopeMesh, lighthouse, windmillTower, windmillBlades, shrine, crystalMesh,
     shipwreck, buoy, ringMesh, ringGlowMesh, pillarMesh, boat, cloud, seaStack, birdMesh, C,
     townsfolk, harborCrane, watchtower, seaArch, whaleboneGate, sunkenBell, crystalGrotto,
     standingStones, pearlClamMesh, pearlGlowMesh, photoFrameMesh, dinghyMesh, marketStall, lampPost,
+    messageBottleMesh,
   };
 })();
