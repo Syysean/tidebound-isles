@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
 
   const RING_TIME = 65;
-  const QUEST_ORDER = ['letter', 'lighthouses', 'regatta', 'chart', 'bell', 'pearls', 'castaway', 'rival', 'photos'];
+  const QUEST_ORDER = ['letter', 'lighthouses', 'regatta', 'chart', 'bell', 'pearls', 'castaway', 'rival', 'photos', 'fires', 'cargo', 'bottles'];
   const QUEST_TITLES = {
     letter: "The Postmaster's Letter",
     lighthouses: 'Kindle the Coast',
@@ -19,16 +19,21 @@
     castaway: "The Castaway's Signal",
     rival: "The Rival's Wake",
     photos: 'Postcards from the Archipelago',
+    fires: 'Keep the Fires Burning',
+    cargo: 'The Cargo Run',
+    bottles: 'Messages in the Bottles',
   };
 
   let canvas, renderer, world, audio;
   let S;
+  let hudOn = true;
+  let mapReturnMode = 'playing';
   const keys = new Set();
   let fxRng = new TIDE.RNG(424242);
   let lastTs = 0;
   let started = false;
   let npcLabels = [];
-  const renderOpts = { bloom: 0.82, exposure: 1.0, shadows: true, water: true };
+  const renderOpts = { bloom: 0.95, exposure: 1.12, shadows: true, water: true };
 
   function fmtTime(t) {
     if (t === null || t === undefined) return '—';
@@ -48,6 +53,11 @@
       pearls: new Set(),
       photos: new Set(),
       metNpcs: new Set(),
+      bottles: new Set(),
+      fires: new Set(),
+      firesDone: false,
+      cargo: { status: 'idle', timeLeft: 0 },
+      bottlesDone: false,
       npcHidden: new Set(),
       letter: 'pickup',
       lhDone: false,
@@ -66,6 +76,7 @@
       lighthouseAngles: world.lighthouses.map((_, i) => i * 1.7 + 0.6),
       windAngle: 0,
       hudT: 0,
+      dusk: 0,
       fx: { wake: [], smoke: [], embers: [], fireflies: [], sparks: [] },
       fxAcc: { wake: 0, spray: 0, smoke: 0, ember: 0, firefly: 0, ring: 0 },
     };
@@ -82,6 +93,9 @@
       case 'castaway': return S.castaway === 'done';
       case 'rival': return S.rivalDone;
       case 'photos': return S.photosDone;
+      case 'fires': return S.firesDone;
+      case 'cargo': return S.cargo.status === 'done';
+      case 'bottles': return S.bottlesDone;
       default: return false;
     }
   }
@@ -89,10 +103,10 @@
 
   // ---------- camera ----------
   function startCamera(t) {
-    const a = 0.95 + Math.sin(t * 0.055) * 0.06;
-    const r = 162;
+    const a = 0.82 + Math.sin(t * 0.042) * 0.22;
+    const r = 158 + Math.sin(t * 0.031 + 0.8) * 9;
     return {
-      pos: [Math.cos(a) * r, 52 + Math.sin(t * 0.1) * 1.8, Math.sin(a) * r],
+      pos: [Math.cos(a) * r, 51 + Math.sin(t * 0.1) * 2.4, Math.sin(a) * r],
       target: [-4, 5, -12], fov: 48, near: 0.3, far: 1700,
     };
   }
@@ -255,6 +269,10 @@
     if (!S.bellDone) consider('bell', 'Ring the Sunken Bell', world.bell.x, world.bell.z, 17, ringBell);
     for (const p of world.pearls) if (!S.pearls.has(p.id)) consider('pearl:' + p.id, 'Dive for a Tide Pearl', p.x, p.z, p.r, () => collectPearl(p.id));
     for (const ph of world.photoSpots) if (!S.photos.has(ph.id)) consider('photo:' + ph.id, 'Photograph ' + ph.name, ph.x, ph.z, ph.r, () => capturePhoto(ph.id));
+    for (const f of world.signalFires) if (!S.fires.has(f.id)) consider('fire:' + f.id, 'Light ' + f.name, f.x, f.z, 18, () => lightSignalFire(f.id));
+    if (S.cargo.status === 'idle') consider('cargo', 'Take the cargo for the Shrine', world.cargoPickup.x, world.cargoPickup.z, 12, startCargoRun);
+    if (S.cargo.status === 'carrying') consider('cargo-drop', 'Deliver the cargo to Shrine of Tides', world.cargoDrop.x, world.cargoDrop.z, 15, completeCargoRun);
+    for (const bt of world.bottles) if (!S.bottles.has(bt.id)) consider('bottle:' + bt.id, 'Pick up a message bottle', bt.x, bt.z, bt.r, () => collectBottle(bt.id));
     for (const npc of world.npcs) {
       if (S.npcHidden.has(npc.id)) continue;
       consider('talk:' + npc.id, 'Talk to ' + npc.name, npc.x, npc.z, npc.talkR || 9, () => talkNpc(npc.id));
@@ -363,6 +381,66 @@
       audio.chime('big');
       showBanner('Postcards from the Archipelago', 'Four golden views, ready for the morning post.');
       afterQuestComplete('photos');
+    }
+    updateQuestUI();
+  }
+  function lightSignalFire(id) {
+    const f = world.signalFires.find((s) => s.id === id);
+    if (!f || S.fires.has(id)) return;
+    S.fires.add(id);
+    audio.chime('quest');
+    showToast('Signal fire lit — ' + f.name + ' (' + S.fires.size + ' / ' + world.signalFires.length + ')', true);
+    spawnBurst(f.x, f.y + 2, f.z, 30, [1, 0.56, 0.24]);
+    if (S.fires.size >= world.signalFires.length && !S.firesDone) {
+      S.firesDone = true;
+      audio.chime('big');
+      showBanner('Keep the Fires Burning', 'Three watchfires blaze across the coast — every sail can see the way home.');
+      afterQuestComplete('fires');
+    }
+    updateQuestUI();
+  }
+  function startCargoRun() {
+    if (S.cargo.status !== 'idle') return;
+    S.cargo.status = 'carrying'; S.cargo.timeLeft = 50;
+    S.tracked = 'cargo';
+    audio.chime('quest');
+    showToast('Cargo aboard — reach Shrine of Tides in 50 seconds!', true);
+    updateQuestUI();
+  }
+  function completeCargoRun() {
+    if (S.cargo.status !== 'carrying') return;
+    const spare = Math.max(0, S.cargo.timeLeft);
+    S.cargo.status = 'done';
+    audio.chime('big');
+    showBanner('The Cargo Run', 'Delivered to Shrine of Tides with ' + fmtTime(spare) + ' to spare.');
+    spawnBurst(world.cargoDrop.x, 2.4, world.cargoDrop.z, 55, [1, 0.78, 0.32]);
+    afterQuestComplete('cargo');
+    updateQuestUI();
+  }
+  function updateCargo(dt) {
+    if (S.cargo.status !== 'carrying') return;
+    S.cargo.timeLeft -= dt;
+    if (S.cargo.timeLeft <= 0) {
+      S.cargo.timeLeft = 0; S.cargo.status = 'idle';
+      audio.thud();
+      showToast('The cargo spoiled on the tide — take a fresh crate at Lantern Cay.', true);
+      updateQuestUI();
+      return;
+    }
+    if (distXZ(S.boat.x, S.boat.z, world.cargoDrop.x, world.cargoDrop.z) < 15) completeCargoRun();
+  }
+  function collectBottle(id) {
+    if (S.bottles.has(id)) return;
+    const b = world.bottles.find((q) => q.id === id);
+    S.bottles.add(id);
+    audio.chime('quest');
+    showToast('Message bottle — ' + b.text + ' (' + S.bottles.size + ' / ' + world.bottles.length + ')', true);
+    spawnBurst(b.x, 0.8, b.z, 24, [0.45, 1.0, 0.92]);
+    if (S.bottles.size >= world.bottles.length && !S.bottlesDone) {
+      S.bottlesDone = true;
+      audio.chime('big');
+      showBanner('Messages in the Bottles', 'Five voices from the tide — all found and read.');
+      afterQuestComplete('bottles');
     }
     updateQuestUI();
   }
@@ -518,6 +596,29 @@
       }
       if (!best) return null;
       return { x: best.ph.x, z: best.ph.z, y: 3.0, pillarY: 0.2, pillarH: 24, label: 'Photograph ' + best.ph.name, kind: 'photo' };
+    }
+    if (S.tracked === 'fires') {
+      let best = null;
+      for (const f of world.signalFires) if (!S.fires.has(f.id)) {
+        const d = distXZ(b.x, b.z, f.x, f.z);
+        if (!best || d < best.d) best = { f, d };
+      }
+      if (!best) return null;
+      return { x: best.f.x, z: best.f.z, y: best.f.y + 2, pillarY: best.f.y + 0.4, pillarH: 32, label: 'Light ' + best.f.name, kind: 'fire' };
+    }
+    if (S.tracked === 'cargo') {
+      if (S.cargo.status === 'idle') return { x: world.cargoPickup.x, z: world.cargoPickup.z, y: 1.4, pillarY: 0.3, pillarH: 26, label: 'Take the cargo for the Shrine', kind: 'cargo' };
+      if (S.cargo.status === 'carrying') return { x: world.cargoDrop.x, z: world.cargoDrop.z, y: 2.1, pillarY: 0.5, pillarH: 32, label: 'Deliver the cargo · ' + Math.ceil(S.cargo.timeLeft) + 's left', kind: 'cargo' };
+      return null;
+    }
+    if (S.tracked === 'bottles') {
+      let best = null;
+      for (const bt of world.bottles) if (!S.bottles.has(bt.id)) {
+        const d = distXZ(b.x, b.z, bt.x, bt.z);
+        if (!best || d < best.d) best = { bt, d };
+      }
+      if (!best) return null;
+      return { x: best.bt.x, z: best.bt.z, y: 1.2, pillarY: 0.2, pillarH: 20, label: 'Recover a message bottle', kind: 'bottle' };
     }
     return null;
   }
@@ -751,6 +852,27 @@
   function ringModel(r, bob = 0) {
     return M4.multiply(M4.translate(r.x, r.y + bob, r.z), M4.rotateY(r.yaw));
   }
+  function laneSample(lane, f) {
+    const pts = lane.points;
+    f = ((f % 1) + 1) % 1;
+    const u = f * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(u)), t = u - i;
+    const a = pts[i], b = pts[i + 1];
+    return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), heading: Math.atan2(b.x - a.x, b.z - a.z) };
+  }
+  function duskEnv(d) {
+    if (d <= 0.001) return world.env;
+    const e = world.env, m = (a, b) => [a[0] + (b[0] - a[0]) * d, a[1] + (b[1] - a[1]) * d, a[2] + (b[2] - a[2]) * d];
+    return Object.assign({}, e, {
+      sunColor: m(e.sunColor, [1.15, 0.44, 0.22]), skyAmbient: m(e.skyAmbient, [0.36, 0.30, 0.34]),
+      groundAmbient: m(e.groundAmbient, [0.17, 0.14, 0.16]), zenith: m(e.zenith, [0.015, 0.035, 0.12]),
+      mid: m(e.mid, [0.18, 0.06, 0.18]), horizon: m(e.horizon, [0.75, 0.25, 0.16]),
+      ground: m(e.ground, [0.32, 0.15, 0.14]), cloudLit: m(e.cloudLit, [0.8, 0.38, 0.32]),
+      cloudDark: m(e.cloudDark, [0.24, 0.11, 0.19]), fogColor: m(e.fogColor, [0.34, 0.17, 0.20]),
+      fogDensity: e.fogDensity * (1 + d * 0.8), waterDeep: m(e.waterDeep, [0.008, 0.06, 0.13]),
+      waterShallow: m(e.waterShallow, [0.02, 0.23, 0.30]),
+    });
+  }
+
   function buildScene(time) {
     const b = S.boat;
     const bob = Math.sin(time * 1.45 + b.x * 0.04) * 0.08;
@@ -763,6 +885,24 @@
       { mesh: world.meshes.clouds, model: ID, shadow: false, reflection: true },
       { mesh: world.meshes.boat, model: boatModel, shadow: true, reflection: true },
     ];
+    // Moored rowboats and ambient sails — small signs of a living archipelago.
+    for (const mb of world.mooredBoats) {
+      const mm = M4.model([mb.x, mb.y + Math.sin(time * 1.5 + mb.phase) * 0.05, mb.z], mb.yaw, 0, Math.sin(time * 1.2 + mb.phase) * 0.035, 1);
+      opaque.push({ mesh: world.meshes.dinghy, model: mm, shadow: false, reflection: true });
+    }
+    for (const ab of world.ambientBoats) {
+      const lane = world.lanes[ab.lane];
+      const p = laneSample(lane, ab.phase + ab.dir * time * ab.speed);
+      const hh = p.heading + (ab.dir < 0 ? Math.PI : 0);
+      const am = M4.model([p.x, Math.sin(time * 1.7 + ab.phase * 31) * 0.08, p.z], hh, Math.sin(time * 1.1 + ab.phase * 19) * 0.02, Math.sin(time * 0.9 + ab.phase * 13) * 0.035, ab.scale);
+      opaque.push({ mesh: world.meshes.boat, model: am, shadow: true, reflection: true, colorMul: ab.tint, emissiveMul: 0.8 });
+    }
+    if (S.cargo.status === 'idle') {
+      opaque.push({ mesh: world.meshes.cargo, model: M4.model([world.cargoPickup.x, 0.08 + Math.sin(time * 1.4) * 0.04, world.cargoPickup.z], 0.5, 0, 0, 1), shadow: false, reflection: true });
+    } else if (S.cargo.status === 'carrying') {
+      const cm = M4.model([b.x + Math.sin(b.heading) * 3.2, 1.15 + bob, b.z + Math.cos(b.heading) * 3.2], b.heading, 0, 0, 0.68);
+      opaque.push({ mesh: world.meshes.cargo, model: cm, shadow: false, reflection: true });
+    }
     // Named townsfolk, bobbing gently at their posts.
     world.npcs.forEach((npc, i) => {
       if (S.npcHidden.has(npc.id)) return;
@@ -788,6 +928,18 @@
       const pm = M4.multiply(M4.translate(p.x, 0.12 + Math.sin(time * 1.6 + i * 1.7) * 0.05, p.z), M4.rotateY(time * 0.2 + i));
       opaque.push({ mesh: world.meshes.pearlBase, model: pm, shadow: false, reflection: true });
     });
+    // Floating message bottles with a bright glass glint.
+    world.bottles.forEach((bt, i) => {
+      if (S.bottles.has(bt.id)) return;
+      const bm = M4.multiply(M4.translate(bt.x, 0.18 + Math.sin(time * 1.8 + i * 1.3) * 0.08, bt.z), M4.rotateY(time * 0.35 + i * 1.7));
+      opaque.push({ mesh: world.meshes.bottle, model: bm, shadow: false, reflection: true, emissiveMul: 1.2 });
+    });
+    // Lit signal fires add a bright flame above their brazier.
+    for (const f of world.signalFires) {
+      if (!S.fires.has(f.id)) continue;
+      const fm = M4.translate(f.x, f.y + 1.16 + Math.sin(time * 7.3 + f.x) * 0.08, f.z);
+      opaque.push({ mesh: world.meshes.signalFlame, model: fm, shadow: false, reflection: true, emissiveMul: 1.8 });
+    }
     // Golden postcard viewpoints.
     for (const ph of world.photoSpots) {
       if (S.photos.has(ph.id)) continue;
@@ -840,6 +992,15 @@
       const pm = M4.multiply(M4.translate(p.x, 0.12 + Math.sin(time * 1.6 + i * 1.7) * 0.05, p.z), M4.rotateY(time * 0.2 + i));
       glow.push({ mesh: world.meshes.pearlGlow, model: pm, intensity: 0.95, pulse: 0.75 });
     });
+    world.bottles.forEach((bt, i) => {
+      if (S.bottles.has(bt.id)) return;
+      const gmodel = M4.translate(bt.x, 0.5 + Math.sin(time * 1.8 + i * 1.3) * 0.08, bt.z);
+      glow.push({ mesh: world.meshes.pearlGlow, model: gmodel, intensity: 0.55, pulse: 0.9 });
+    });
+    for (const f of world.signalFires) {
+      if (!S.fires.has(f.id)) continue;
+      glow.push({ mesh: world.meshes.pearlGlow, model: M4.translate(f.x, f.y + 1.6, f.z), intensity: 1.1, pulse: 1.2 });
+    }
     const target = getTarget();
     if (target && renderOpts.pillar !== false) {
       const pm = M4.multiply(M4.translate(target.x, target.pillarY === undefined ? target.y : target.pillarY, target.z), M4.scale(1, target.pillarH || 40, 1));
@@ -855,6 +1016,17 @@
         const yaw = -a + Math.PI / 2;
         opaque.push({ mesh: world.meshes.bird, model: M4.model([bx, by, bz], yaw, 0, Math.sin(time * 2 + i) * 0.25, 1.6), shadow: false, reflection: true });
       }
+      // Gull flocks over every harbour.
+      for (let hi = 0; hi < world.islands.length; hi++) {
+        const is = world.islands[hi];
+        for (let i = 0; i < 4; i++) {
+          const a = time * (0.17 + i * 0.011) + hi * 1.7 + i * 1.4;
+          const rr = is.radius * (0.52 + i * 0.04);
+          const bx = is.center[0] + Math.cos(a) * rr, bz = is.center[1] + Math.sin(a) * rr;
+          const by = 17 + (i % 3) * 4 + Math.sin(time * 0.5 + i) * 1.5;
+          opaque.push({ mesh: world.meshes.bird, model: M4.model([bx, by, bz], -a + Math.PI / 2, 0, Math.sin(time * 2.1 + i) * 0.22, 1.25), shadow: false, reflection: true });
+        }
+      }
     }
     const alphaList = renderList(S.fx.wake).concat(renderList(S.fx.smoke));
     const addList = renderList(S.fx.embers).concat(renderList(S.fx.fireflies)).concat(renderList(S.fx.sparks));
@@ -863,7 +1035,7 @@
     else focus = [b.x + Math.sin(b.heading) * 20, 3, b.z + Math.cos(b.heading) * 20];
     if (!renderOpts.shadows) for (const it of opaque) it.shadow = false;
     const waterState = { boat: [b.x, b.z, Math.sin(b.heading), Math.cos(b.heading)], speed: Math.min(1.6, Math.abs(b.speed) / 18), islands: world.waterIslands };
-    return { env: world.env, opaque, foam, glow, water: renderOpts.water !== false, waterState, particles: { alpha: alphaList, additive: addList }, shadowFocus: focus, shadowExtent: 155, exposure: renderOpts.exposure, bloomStrength: renderOpts.bloom };
+    return { env: duskEnv(S.dusk), opaque, foam, glow, water: renderOpts.water !== false, waterState, particles: { alpha: alphaList, additive: addList }, shadowFocus: focus, shadowExtent: 155, exposure: renderOpts.exposure * (1 - 0.20 * S.dusk), bloomStrength: renderOpts.bloom };
   }
 
   function updateNpcLabels(cam) {
@@ -872,7 +1044,7 @@
     for (const item of npcLabels) {
       const npc = item.npc;
       if (S.mode !== 'playing' || S.npcHidden.has(npc.id)) continue;
-      const d2 = (npc.x - cam.pos[0]) ** 2 + (npc.z - cam.pos[2]) ** 2;
+      const d2 = (npc.x - S.boat.x) ** 2 + (npc.z - S.boat.z) ** 2;
       if (d2 < nearestD2) { nearestD2 = d2; nearest = item; }
     }
     for (const item of npcLabels) {
@@ -893,50 +1065,71 @@
   }
 
   // ---------- HUD ----------
+  function questInfo(id) {
+    let desc = '', meta = '', pct = 0;
+    if (id === 'letter') {
+      if (S.letter === 'pickup') { desc = 'Collect the sealed letter at the Lantern Cay dock.'; meta = 'DOCK'; pct = 0; }
+      else if (S.letter === 'deliver') { desc = 'Deliver it to the blue letter post at Windmill Rise.'; meta = 'WINDMILL'; pct = 0.5; }
+      else { desc = 'Delivered safely. Elder Rowan will remember your name.'; meta = 'DONE'; pct = 1; }
+    } else if (id === 'lighthouses') {
+      desc = S.lhDone ? 'All three lights burn across the isles.' : 'Light the three lighthouses: Grand, Westwatch and Cormorant.';
+      meta = S.lit.size + '/3'; pct = S.lit.size / 3;
+    } else if (id === 'regatta') {
+      if (S.reg.status === 'running') { desc = 'The clock is running — pass every ring in order.'; meta = S.reg.index + '/10'; pct = S.reg.index / 10; }
+      else if (S.reg.done) { desc = 'A clean run at sunset. The buoy will start another.'; meta = 'BEST ' + fmtTime(S.reg.best); pct = 1; }
+      else if (S.reg.status === 'failed') { desc = 'Time expired. Return to the golden buoy and try again.'; meta = 'RETRY'; pct = 0; }
+      else { desc = 'Pass all ten floating rings before the sun goes down.'; meta = '0/10'; pct = 0; }
+    } else if (id === 'chart') {
+      desc = S.chartDone ? 'Every island on the chart is yours.' : 'Chart all five islands by sailing close to them.';
+      meta = S.discovered.size + '/5'; pct = S.discovered.size / 5;
+    } else if (id === 'bell') {
+      desc = S.bellDone ? 'The Sunken Bell has rung for you.' : 'Ring the old bronze bell on the eastern shoal.';
+      meta = S.bellDone ? 'DONE' : 'BELL SHOAL'; pct = S.bellDone ? 1 : 0;
+    } else if (id === 'pearls') {
+      desc = S.pearlsDone ? 'All eight tide pearls recovered.' : 'Dive for eight tide pearls hidden along the lanes and coves.';
+      meta = S.pearls.size + '/' + world.pearls.length; pct = S.pearls.size / world.pearls.length;
+    } else if (id === 'castaway') {
+      if (S.castaway === 'stranded') { desc = "Find Finn, the castaway waving on Emberpeak's dock."; meta = 'EMBERPEAK'; pct = 0; }
+      else if (S.castaway === 'aboard') { desc = 'Tow Finn home to the Lantern Cay dock.'; meta = 'TOW HOME'; pct = 0.5; }
+      else { desc = 'Finn is home safe at Lantern Cay.'; meta = 'DONE'; pct = 1; }
+    } else if (id === 'rival') {
+      if (S.rival.status === 'racing') { desc = "Beat Vex's Nightjar to the Lantern Cay dock."; meta = 'RACING'; pct = 0.5; }
+      else if (S.rivalDone) { desc = 'You beat the Nightjar fair and square.'; meta = 'WON'; pct = 1; }
+      else if (S.rival.status === 'lost') { desc = 'The Nightjar won — challenge Vex again at Windmill Rise.'; meta = 'RETRY'; pct = 0; }
+      else { desc = 'Challenge Captain Vex to a race to Lantern Cay.'; meta = 'WINDMILL'; pct = 0; }
+    } else if (id === 'photos') {
+      desc = S.photosDone ? 'Four postcards developed and ready for the post.' : 'Sail into four golden viewpoints and photograph their landmarks.';
+      meta = S.photos.size + '/' + world.photoSpots.length; pct = S.photos.size / world.photoSpots.length;
+    } else if (id === 'fires') {
+      desc = S.firesDone ? 'Three watchfires blaze across the coast.' : 'Light the three watchfires: Northwatch, Harvest and Emberwatch.';
+      meta = S.fires.size + '/' + world.signalFires.length; pct = S.fires.size / world.signalFires.length;
+    } else if (id === 'cargo') {
+      if (S.cargo.status === 'carrying') { desc = 'Row! The tide will not wait — reach Shrine of Tides with the crate.'; meta = Math.ceil(S.cargo.timeLeft) + 's'; pct = clamp(S.cargo.timeLeft / 50, 0, 1); }
+      else if (S.cargo.status === 'done') { desc = 'Cargo delivered with time to spare.'; meta = 'DONE'; pct = 1; }
+      else { desc = 'Take the sealed cargo crate at Lantern Cay to Shrine of Tides against the clock.'; meta = '50s'; pct = 0; }
+    } else if (id === 'bottles') {
+      desc = S.bottlesDone ? 'Five voices from the tide — all found and read.' : 'Find five message bottles drifting around the archipelago.';
+      meta = S.bottles.size + '/' + world.bottles.length; pct = S.bottles.size / world.bottles.length;
+    }
+    return { desc, meta, pct: clamp(pct, 0, 1) };
+  }
+
   function updateQuestUI() {
     const list = $('quest-list'); if (!list) return;
     let html = '';
     for (const id of QUEST_ORDER) {
       const done = isDone(id);
       const tracked = S.tracked === id;
-      let desc = '', meta = '';
-      if (id === 'letter') {
-        if (S.letter === 'pickup') { desc = 'Collect the sealed letter at the Lantern Cay dock.'; meta = 'DOCK'; }
-        else if (S.letter === 'deliver') { desc = 'Deliver it to the blue letter post at Windmill Rise.'; meta = 'WINDMILL'; }
-        else { desc = 'Delivered safely. Elder Rowan will remember your name.'; meta = 'DONE'; }
-      } else if (id === 'lighthouses') {
-        desc = S.lhDone ? 'All three lights burn across the isles.' : 'Light the three lighthouses: Grand, Westwatch and Cormorant.';
-        meta = S.lit.size + '/3';
-      } else if (id === 'regatta') {
-        if (S.reg.status === 'running') { desc = 'The clock is running — pass every ring in order.'; meta = S.reg.index + '/10'; }
-        else if (S.reg.done) { desc = 'A clean run at sunset. The buoy will start another.'; meta = 'BEST ' + fmtTime(S.reg.best); }
-        else if (S.reg.status === 'failed') { desc = 'Time expired. Return to the golden buoy and try again.'; meta = 'RETRY'; }
-        else { desc = 'Pass all ten floating rings before the sun goes down.'; meta = '0/10'; }
-      } else if (id === 'chart') {
-        desc = S.chartDone ? 'Every island on the chart is yours.' : 'Chart all five islands by sailing close to them.';
-        meta = S.discovered.size + '/5';
-      } else if (id === 'bell') {
-        desc = S.bellDone ? 'The Sunken Bell has rung for you.' : 'Ring the old bronze bell on the eastern shoal.';
-        meta = S.bellDone ? 'DONE' : 'BELL SHOAL';
-      } else if (id === 'pearls') {
-        desc = S.pearlsDone ? 'All eight tide pearls recovered.' : 'Dive for eight tide pearls hidden along the lanes and coves.';
-        meta = S.pearls.size + '/' + world.pearls.length;
-      } else if (id === 'castaway') {
-        if (S.castaway === 'stranded') { desc = "Find Finn, the castaway waving on Emberpeak's dock."; meta = 'EMBERPEAK'; }
-        else if (S.castaway === 'aboard') { desc = 'Tow Finn home to the Lantern Cay dock.'; meta = 'TOW HOME'; }
-        else { desc = 'Finn is home safe at Lantern Cay.'; meta = 'DONE'; }
-      } else if (id === 'rival') {
-        if (S.rival.status === 'racing') { desc = "Beat Vex's Nightjar to the Lantern Cay dock."; meta = 'RACING'; }
-        else if (S.rivalDone) { desc = 'You beat the Nightjar fair and square.'; meta = 'WON'; }
-        else if (S.rival.status === 'lost') { desc = 'The Nightjar won — challenge Vex again at Windmill Rise.'; meta = 'RETRY'; }
-        else { desc = 'Challenge Captain Vex to a race to Lantern Cay.'; meta = 'WINDMILL'; }
-      } else if (id === 'photos') {
-        desc = S.photosDone ? 'Four postcards developed and ready for the post.' : 'Sail into four golden viewpoints and photograph their landmarks.';
-        meta = S.photos.size + '/' + world.photoSpots.length;
-      }
-      html += '<div class="quest' + (tracked ? ' tracked' : '') + (done ? ' done' : '') + '" data-id="' + id + '"><div class="q-mark">' + (done ? '✓' : '') + '</div><div class="q-main"><div class="q-title">' + QUEST_TITLES[id] + '</div>' + (tracked ? '<div class="q-desc">' + desc + '</div>' : '') + '</div><div class="q-meta">' + meta + '</div></div>';
+      const info = questInfo(id);
+      html += '<div class="quest' + (tracked ? ' tracked' : '') + (done ? ' done' : '') + '" data-id="' + id + '"><div class="q-mark">' + (done ? '✓' : '') + '</div><div class="q-main"><div class="q-title">' + QUEST_TITLES[id] + '</div></div><div class="q-meta">' + info.meta + '</div></div>';
     }
     list.innerHTML = html;
+    const ti = QUEST_ORDER.indexOf(S.tracked), info = questInfo(S.tracked);
+    if ($('tracker-name')) $('tracker-name').textContent = QUEST_TITLES[S.tracked];
+    if ($('tracker-index')) $('tracker-index').textContent = 'VOYAGE ' + (ti + 1) + ' / ' + QUEST_ORDER.length;
+    if ($('tracker-desc')) $('tracker-desc').textContent = info.desc;
+    if ($('tracker-progress')) $('tracker-progress').textContent = info.meta;
+    if ($('tracker-bar')) $('tracker-bar').style.width = Math.round(info.pct * 100) + '%';
   }
 
   function updateHUD(dt) {
@@ -948,6 +1141,8 @@
     $('boost-fill').style.width = Math.round(b.boost * 100) + '%';
     $('landmark-count').textContent = S.landmarks.size + ' / ' + world.landmarks.length;
     $('pearl-count').textContent = S.pearls.size + ' / ' + world.pearls.length;
+    $('bottle-count').textContent = S.bottles.size + ' / ' + world.bottles.length;
+    $('quest-count').textContent = QUEST_ORDER.filter(isDone).length + ' / ' + QUEST_ORDER.length;
     $('npc-count').textContent = S.metNpcs.size + ' / ' + world.npcs.length;
     const target = getTarget();
     if (target) {
@@ -961,16 +1156,24 @@
       $('obj-arrow').style.transform = 'rotate(0rad)';
       $('obj-label').textContent = 'All voyages complete'; $('obj-dist').textContent = '✦';
     }
+    const rh = $('race-hud'), rt = $('race-title');
     if (S.reg.status === 'running') {
-      $('race-hud').classList.remove('hidden');
+      rh.classList.remove('hidden');
+      if (rt) rt.textContent = 'SUNSET REGATTA';
       $('race-ring').textContent = 'RING ' + Math.min(S.reg.index + 1, 10) + ' / 10';
       $('race-time').textContent = fmtTime(S.reg.timeLeft);
-    } else $('race-hud').classList.add('hidden');
+    } else if (S.cargo.status === 'carrying') {
+      rh.classList.remove('hidden');
+      if (rt) rt.textContent = 'CARGO RUN';
+      $('race-ring').textContent = 'TO SHRINE OF TIDES';
+      $('race-time').textContent = fmtTime(S.cargo.timeLeft);
+    } else rh.classList.add('hidden');
     if (S.dialogue) $('prompt').classList.add('hidden');
     else if (S.interaction) { $('prompt').classList.remove('hidden'); $('prompt-text').textContent = S.interaction.text; }
     else $('prompt').classList.add('hidden');
     updateQuestUI();
     TIDE.Map.drawMinimap($('minimap'), makeMapState());
+    if (TIDE.Map.drawCompass) TIDE.Map.drawCompass($('compass-strip'), makeMapState());
   }
 
   function makeMapState() {
@@ -981,10 +1184,13 @@
       regatta: { active: S.reg.status === 'running', index: S.reg.index },
       target: getTarget(),
       landmarks: S.landmarks, pearls: S.pearls, photos: S.photos, metNpcs: S.metNpcs,
+      bottles: S.bottles, fires: S.fires,
       questsDone: QUEST_ORDER.filter(isDone).length,
     };
   }
   function openMap() {
+    if (S.mode === 'map') return;
+    mapReturnMode = S.mode;
     S.mode = 'map';
     $('hud').classList.add('hidden');
     $('map-screen').classList.remove('hidden');
@@ -993,10 +1199,13 @@
   }
   function closeMap() {
     $('map-screen').classList.add('hidden');
-    $('hud').classList.remove('hidden');
-    S.mode = 'playing';
+    if (mapReturnMode === 'start') { S.mode = 'start'; $('start-screen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
+    else { $('hud').classList.remove('hidden'); S.mode = 'playing'; }
     lastTs = performance.now();
   }
+
+  function toggleHud() { hudOn = !hudOn; $('hud').classList.toggle('hud-off', !hudOn); }
+  function toggleControls() { $('start-screen').classList.toggle('controls-open'); }
 
   // ---------- states and controls ----------
   function startGame() {
@@ -1005,10 +1214,11 @@
     S.cam.pos = sc.pos.slice(); S.cam.target = sc.target.slice(); S.cam.init = true;
     S.mode = 'playing';
     $('start-screen').classList.add('hidden');
+    $('start-screen').classList.remove('controls-open');
     $('hud').classList.remove('hidden');
     $('hud').classList.add('fade-in');
     audio.start();
-    showToast('Nine voyages await — follow the golden pillar to the Lantern Cay dock.', true);
+    showToast('Twelve voyages await — follow the golden pillar to the Lantern Cay dock.', true);
     updateQuestUI();
   }
   function pauseGame() {
@@ -1020,9 +1230,11 @@
     S.mode = 'playing'; $('pause-screen').classList.add('hidden'); lastTs = performance.now(); keys.clear();
   }
   function resetGame() {
-    S = createState(); fxRng = new TIDE.RNG(424242);
+    S = createState(); fxRng = new TIDE.RNG(424242); hudOn = true; mapReturnMode = 'playing';
     $('pause-screen').classList.add('hidden'); $('map-screen').classList.add('hidden'); $('start-screen').classList.add('hidden');
-    $('hud').classList.remove('hidden'); $('quest-banner').classList.add('hidden'); $('race-hud').classList.add('hidden');
+    $('start-screen').classList.remove('controls-open');
+    $('hud').classList.remove('hidden', 'hud-off');
+    $('quest-banner').classList.add('hidden'); $('race-hud').classList.add('hidden');
     $('dialogue-box').classList.add('hidden'); $('helm').classList.remove('hidden'); $('hints').classList.remove('hidden');
     $('photo-flash').classList.remove('go');
     $('toast-host').innerHTML = '';
@@ -1039,6 +1251,8 @@
     }
     if (S.mode === 'start') {
       if (e.code === 'Enter' || e.code === 'Space') startGame();
+      if (e.code === 'KeyC') toggleControls();
+      if (e.code === 'KeyM') openMap();
       return;
     }
     if (S.mode === 'map') {
@@ -1053,6 +1267,7 @@
     if (S.mode === 'playing') {
       if (e.code === 'Escape') { pauseGame(); return; }
       if (e.code === 'KeyM') { openMap(); return; }
+      if (e.code === 'KeyH') { toggleHud(); return; }
       if (e.code === 'Tab') { cycleTracked(); return; }
       if (e.code === 'KeyE') { doInteract(); return; }
       keys.add(e.code);
@@ -1064,6 +1279,8 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', () => { keys.clear(); });
     $('start-btn').addEventListener('click', startGame);
+    $('start-chart-btn').addEventListener('click', openMap);
+    $('start-controls-btn').addEventListener('click', toggleControls);
     $('resume-btn').addEventListener('click', resumeGame);
     $('restart-btn').addEventListener('click', resetGame);
     canvas.addEventListener('pointerdown', (e) => { if (S.mode !== 'playing' || S.dialogue) return; canvas.setPointerCapture(e.pointerId); canvas._drag = { x: e.clientX, y: e.clientY }; });
@@ -1087,6 +1304,8 @@
   // ---------- main loop ----------
   function update(dt) {
     S.time += dt;
+    S.dusk += ((S.lhDone ? 0.7 : 0) - S.dusk) * Math.min(1, dt * 0.7);
+    for (let i = 0; i < S.lighthouseAngles.length; i++) S.lighthouseAngles[i] += dt * (0.30 + i * 0.04);
     updateFx(dt);
     if (S.dialogue) {
       updateCamera(dt);
@@ -1098,6 +1317,7 @@
     updateRegatta(dt);
     updateRival(dt);
     updateCastaway();
+    updateCargo(dt);
     updateDiscovery();
     updateCamera(dt);
     S.interaction = findInteraction();
@@ -1117,6 +1337,7 @@
     const t = getTarget();
     return {
       mode: S.mode,
+      time: +S.time.toFixed(1),
       cam: { pos: S.cam.pos.map((v) => +v.toFixed(1)), target: S.cam.target.map((v) => +v.toFixed(1)), zoom: S.cam.zoom, orbit: S.cam.orbit, pitch: S.cam.pitch },
       boat: { x: +S.boat.x.toFixed(2), z: +S.boat.z.toFixed(2), heading: +S.boat.heading.toFixed(3), speed: +S.boat.speed.toFixed(2), boost: +S.boat.boost.toFixed(2) },
       tracked: S.tracked,
@@ -1125,9 +1346,12 @@
       reg: { status: S.reg.status, index: S.reg.index, timeLeft: +S.reg.timeLeft.toFixed(2), best: S.reg.best, done: S.reg.done },
       discovered: [...S.discovered], chartDone: S.chartDone,
       landmarks: [...S.landmarks], pearls: [...S.pearls], photos: [...S.photos], metNpcs: [...S.metNpcs],
+      bottles: [...S.bottles], fires: [...S.fires], firesDone: S.firesDone,
+      cargo: { status: S.cargo.status, timeLeft: +S.cargo.timeLeft.toFixed(1) }, bottlesDone: S.bottlesDone,
       bellDone: S.bellDone, pearlsDone: S.pearlsDone, castaway: S.castaway,
       rival: { status: S.rival.status, traveled: +S.rival.traveled.toFixed(1), done: S.rivalDone },
       rivalDone: S.rivalDone, photosDone: S.photosDone,
+      hudOn, dusk: +S.dusk.toFixed(2),
       dialogue: S.dialogue ? { npcId: S.dialogue.npcId, index: S.dialogue.index, lines: S.dialogue.lines.length } : null,
       prompt: S.interaction ? S.interaction.text : null,
       questsDone: QUEST_ORDER.filter(isDone),
@@ -1167,11 +1391,13 @@
       get snapshot() { return snapshot(); },
       world,
       start: startGame, reset: resetGame, pause: pauseGame, resume: resumeGame,
-      openMap, closeMap, interact: doInteract, cycleTracked,
-      teleport(x, z, heading) { S.boat.x = x; S.boat.z = z; if (heading !== undefined) S.boat.heading = heading; S.boat.speed = 0; snapCamera(); },
+      openMap, closeMap, interact: doInteract, cycleTracked, toggleHud, toggleControls,
+      teleport(x, z, heading) { S.boat.x = x; S.boat.z = z; if (heading !== undefined) S.boat.heading = heading; S.boat.speed = 0; snapCamera(); S.interaction = findInteraction(); },
       setCamera(o) { if (o.orbit !== undefined) S.cam.orbit = o.orbit; if (o.pitch !== undefined) S.cam.pitch = o.pitch; if (o.zoom !== undefined) S.cam.zoom = o.zoom; if (o.aim !== undefined) S.cam.aim = o.aim; snapCamera(); },
       setRender(o) { if (o.bloom !== undefined) renderOpts.bloom = o.bloom; if (o.exposure !== undefined) renderOpts.exposure = o.exposure; if (o.shadows !== undefined) renderOpts.shadows = o.shadows; if (o.water !== undefined) renderOpts.water = o.water; if (o.pillar !== undefined) renderOpts.pillar = o.pillar; },
+      setDusk(v) { S.dusk = v; },
       press(code) { keys.add(code); }, release(code) { keys.delete(code); }, clearKeys() { keys.clear(); },
+      ambientPositions() { return world.ambientBoats.map((ab, i) => { const p = laneSample(world.lanes[ab.lane], ab.phase + ab.dir * S.time * ab.speed); return { i, x: +p.x.toFixed(1), z: +p.z.toFixed(1) }; }); },
       win(s) { S.reg.status = 'running'; S.reg.index = s === undefined ? S.reg.index : s; },
       debug() { return { renderer: renderer.info(), calls: { opaque: buildScene(S.time).opaque.length, glow: buildScene(S.time).glow.length } }; },
     };

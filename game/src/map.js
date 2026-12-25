@@ -19,6 +19,8 @@
     lighthouse: 'lighthouse', windmill: 'windmill', volcano: 'volcano', shrine: 'shrine',
     shipwreck: 'shipwreck', crane: 'harbor cranes', watchtower: 'watchtower', arch: 'sea arch',
     whalebone: 'whale bones', bell: 'sunken bell', grotto: 'crystal cave', stones: 'standing stones',
+    brazier: 'signal fire', pools: 'tide pools', steps: 'stone steps', masts: 'wreck masts',
+    driftwood: 'driftwood gate', stack: 'sea stack', islet: 'shrine islet', buoys: 'buoy chain',
   };
 
   function islandPath(ctx, world, is, tx) {
@@ -76,6 +78,66 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(num), x, y + 0.8);
     ctx.restore();
     ctx.textBaseline = 'alphabetic';
+  }
+
+  // Top compass strip: cardinal points, landmark ticks and the tracked objective tick.
+  function drawCompass(canvas, state) {
+    const W = 900, H = 68;
+    if (canvas.width !== W) canvas.width = W;
+    if (canvas.height !== H) canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(2, 2, W - 4, H - 4, 16);
+    ctx.fillStyle = 'rgba(7, 34, 43, .84)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 214, 135, .52)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.clip();
+    const headingDeg = ((state.player.heading * 180 / Math.PI) + 180 + 360) % 360;
+    const span = 104, px = W / span, c = W / 2;
+    const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    for (let d = Math.floor((headingDeg - span / 2) / 5) * 5; d <= headingDeg + span / 2; d += 5) {
+      const m = ((d % 360) + 360) % 360, x = c + (d - headingDeg) * px;
+      if (m % 45 === 0) {
+        ctx.strokeStyle = m === 0 ? '#ffd36a' : 'rgba(255,236,196,.92)'; ctx.lineWidth = m % 90 === 0 ? 3.5 : 2.4;
+        ctx.beginPath(); ctx.moveTo(x, H - 8); ctx.lineTo(x, H - 26); ctx.stroke();
+        ctx.font = (m % 90 === 0 ? '700 20px' : '700 15px') + ' "Segoe UI", sans-serif';
+        ctx.fillStyle = m === 0 ? '#ffd36a' : '#ffe8b8'; ctx.textAlign = 'center';
+        ctx.fillText(cardinals[m / 45], x, 23);
+      } else if (m % 15 === 0) {
+        ctx.strokeStyle = 'rgba(255,234,190,.58)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, H - 8); ctx.lineTo(x, H - 18); ctx.stroke();
+      } else { ctx.strokeStyle = 'rgba(255,234,190,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, H - 8); ctx.lineTo(x, H - 13); ctx.stroke(); }
+    }
+    const bearingTo = (x, z) => ((Math.atan2(x - state.player.x, -(z - state.player.z)) * 180 / Math.PI) + 360) % 360;
+    let tickCount = 0;
+    for (const lm of state.world.landmarks || []) {
+      const b = bearingTo(lm.x, lm.z); let delta = ((b - headingDeg + 540) % 360) - 180;
+      if (Math.abs(delta) > span / 2) continue;
+      tickCount++;
+      const x = c + delta * px, got = state.landmarks && state.landmarks.has(lm.id);
+      ctx.strokeStyle = got ? '#e9c25c' : 'rgba(255,235,190,.34)'; ctx.lineWidth = got ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(x, H - 10); ctx.lineTo(x, H - 27); ctx.stroke();
+      if (got) { ctx.beginPath(); ctx.arc(x, H - 30, 3.2, 0, TAU); ctx.fillStyle = '#ffe08a'; ctx.fill(); }
+    }
+    if (state.target) {
+      const b = bearingTo(state.target.x, state.target.z); let delta = ((b - headingDeg + 540) % 360) - 180;
+      const clamped = Math.max(-span / 2 + 8, Math.min(span / 2 - 8, delta));
+      const x = c + clamped * px;
+      ctx.fillStyle = '#ffd36a'; ctx.strokeStyle = '#5c3a1d'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x - 8, 18); ctx.lineTo(x + 8, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.font = '700 12px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff5d9'; ctx.fillText('OBJECTIVE', x, 35);
+    }
+    // Center notch and heading readout.
+    ctx.beginPath(); ctx.moveTo(c, 44); ctx.lineTo(c - 7, H); ctx.lineTo(c + 7, H); ctx.closePath();
+    ctx.fillStyle = '#ffd36a'; ctx.fill();
+    const ix = Math.round(headingDeg) % 360, cc = cardinals[Math.round(headingDeg / 45) % 8];
+    ctx.font = '700 15px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff1ce';
+    ctx.fillText(cc + '  ' + ix + '°', c, H - 13);
+    canvas._lastHeading = Math.round(headingDeg);
+    canvas._lastTicks = tickCount;
+    canvas._lastHasTarget = !!state.target;
+    ctx.restore();
   }
 
   // ---------- Minimap (top-right, local radar around the boat) ----------
@@ -194,6 +256,7 @@
     const pearlsGot = state.pearls || new Set();
     const photosGot = state.photos || new Set();
     const metNpcs = state.metNpcs || new Set();
+    const bottlesGot = state.bottles || new Set();
     const questsDone = state.questsDone || 0;
 
     // parchment
@@ -219,7 +282,7 @@
     ctx.font = '700 58px "Palatino Linotype", Georgia, serif'; ctx.fillStyle = '#2e261c';
     ctx.fillText('CHART  OF  THE  TIDEBOUND  ISLES', 960, 90);
     ctx.font = 'italic 23px Georgia, serif'; ctx.fillStyle = '#5b4832';
-    ctx.fillText('Five isles · fourteen landmarks · nine voyages · one long golden hour', 960, 122);
+    ctx.fillText('Five isles · ' + world.landmarks.length + ' landmarks · twelve voyages · one long golden hour', 960, 122);
     ctx.strokeStyle = '#7d633e'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(660, 138); ctx.lineTo(1260, 138); ctx.stroke();
     star(ctx, 960, 138, 9, 4, 0.35); ctx.fillStyle = '#7d633e'; ctx.fill();
@@ -346,6 +409,13 @@
       ctx.strokeStyle = '#8c4c22'; ctx.lineWidth = 2.4; ctx.strokeRect(q[0] - 7, q[1] - 6, 14, 12);
       ctx.fillStyle = '#ffd15c'; ctx.fillRect(q[0] - 3, q[1] - 3, 6, 6);
     }
+    // Message bottles: little sea-glass lozenges.
+    for (const bt of world.bottles || []) {
+      if (bottlesGot.has(bt.id)) continue;
+      const q = tx(bt.x, bt.z);
+      ctx.beginPath(); ctx.ellipse(q[0], q[1], 5, 8, 0.35, 0, TAU);
+      ctx.fillStyle = '#a8fff0'; ctx.fill(); ctx.strokeStyle = '#1d7476'; ctx.lineWidth = 2; ctx.stroke();
+    }
 
     // every landmark gets a numbered pin (the register on the left carries its name)
     (world.landmarks || []).forEach((lm, i) => {
@@ -353,11 +423,16 @@
       drawPin(ctx, q[0], q[1], i + 1, foundLm.has(lm.id), 10.5);
     });
 
-    // tracked objective star
+    // tracked objective star and its plotted course
     if (state.target) {
       const q = tx(state.target.x, state.target.z);
+      const pq0 = tx(state.player.x, state.player.z);
+      ctx.save(); ctx.setLineDash([5, 10]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(155,78,38,.72)';
+      ctx.beginPath(); ctx.moveTo(pq0[0], pq0[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.restore();
       star(ctx, q[0], q[1], 19, 5, 0.45);
       ctx.fillStyle = '#ffe27b'; ctx.fill(); ctx.strokeStyle = '#5e361a'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.font = '700 16px "Segoe UI", sans-serif'; ctx.fillStyle = '#7a4a20';
+      ctx.fillText('TRACKED VOYAGE — ' + state.target.label, 960, 181);
     }
 
     // player boat
@@ -372,20 +447,21 @@
     ctx.beginPath(); ctx.roundRect(panel.x, panel.y, panel.w, panel.h, 22); ctx.stroke();
 
     // legend panel (left, inside the chart)
-    drawLegend(ctx, 82, 174, 322, 226);
+    drawLegend(ctx, 82, 174, 482, 238);
 
-    // landmark register (left)
-    drawLandmarkRegister(ctx, 82, 416, 322, 584, world.landmarks || [], foundLm);
+    // landmark register (left, two columns)
+    drawLandmarkRegister(ctx, 82, 424, 482, 576, world.landmarks || [], foundLm);
 
     // compass rose and voyage tally (right)
     drawCompassRose(ctx, 1728, 272, 72);
-    drawTallyPanel(ctx, 1548, 404, 288, 258, {
+    drawTallyPanel(ctx, 1548, 404, 288, 270, {
       islands: discovered.size, islandsTotal: world.islands.length,
       landmarks: foundLm.size, landmarksTotal: (world.landmarks || []).length,
       pearls: pearlsGot.size, pearlsTotal: (world.pearls || []).length,
+      bottles: bottlesGot.size, bottlesTotal: (world.bottles || []).length,
       photos: photosGot.size, photosTotal: (world.photoSpots || []).length,
       townsfolk: metNpcs.size, townsfolkTotal: (world.npcs || []).length,
-      quests: questsDone, questsTotal: 9,
+      quests: questsDone, questsTotal: 12,
     });
 
     // footer
@@ -403,7 +479,7 @@
     ctx.fillText('LEGEND', x + 20, y + 32);
     const rows = [
       ['boat', 'Your boat'], ['star', 'Tracked objective'], ['ring', 'Regatta ring'], ['lane', 'Sailing lane'],
-      ['pin', 'Landmark (numbered)'], ['pearl', 'Tide pearl'], ['people', 'Townsfolk / viewpoint'],
+      ['pin', 'Landmark (numbered)'], ['pearl', 'Tide pearl'], ['bottle', 'Message bottle'], ['people', 'Townsfolk / viewpoint'],
     ];
     rows.forEach(([kind, text], i) => {
       const ry = y + 60 + i * 22;
@@ -413,6 +489,7 @@
       else if (kind === 'lane') { ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(x + 20, ry - 4); ctx.lineTo(x + 44, ry - 4); ctx.strokeStyle = '#38635c'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.setLineDash([]); }
       else if (kind === 'pin') drawPin(ctx, x + 32, ry - 4, 8, true, 8.5);
       else if (kind === 'pearl') { ctx.beginPath(); ctx.arc(x + 32, ry - 4, 6, 0, TAU); ctx.fillStyle = '#d6fdff'; ctx.fill(); ctx.strokeStyle = '#1f6e7c'; ctx.lineWidth = 2; ctx.stroke(); }
+      else if (kind === 'bottle') { ctx.beginPath(); ctx.ellipse(x + 32, ry - 4, 4.5, 7, 0.35, 0, TAU); ctx.fillStyle = '#a8fff0'; ctx.fill(); ctx.strokeStyle = '#1d7476'; ctx.lineWidth = 2; ctx.stroke(); }
       else { ctx.fillStyle = '#1f6e7c'; ctx.beginPath(); ctx.arc(x + 32, ry - 4, 5.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#7a5d3a'; ctx.lineWidth = 2; ctx.strokeRect(x + 24, ry - 10, 16, 12); }
       ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#3d2e1e'; ctx.textAlign = 'left';
       ctx.fillText(text, x + 54, ry + 1);
@@ -427,21 +504,23 @@
     ctx.fillStyle = '#3d2e1e'; ctx.font = '700 20px "Palatino Linotype", Georgia, serif'; ctx.textAlign = 'left';
     ctx.fillText('LANDMARK REGISTER', x + 18, y + 30);
     ctx.font = 'italic 13px Georgia, serif'; ctx.fillStyle = '#6a5338';
-    ctx.fillText(landmarks.length + ' numbered pins on the chart', x + 18, y + 49);
+    ctx.fillText(landmarks.length + ' numbered pins on the chart · two columns', x + 18, y + 49);
+    const perCol = Math.ceil(landmarks.length / 2), colW = w / 2, rowH = 34;
     landmarks.forEach((lm, i) => {
-      const ry = y + 77 + i * 35;
+      const col = i < perCol ? 0 : 1, row = i < perCol ? i : i - perCol;
+      const sx = x + 14 + col * colW, ry = y + 68 + row * rowH;
       const got = found.has(lm.id);
-      ctx.beginPath(); ctx.arc(x + 28, ry - 4, 10.5, 0, TAU);
+      ctx.beginPath(); ctx.arc(sx + 12, ry - 4, 10.5, 0, TAU);
       ctx.fillStyle = got ? '#e7b24a' : '#f1dfb8'; ctx.fill(); ctx.strokeStyle = '#5b432b'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#312416'; ctx.font = '700 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(i + 1), x + 28, ry - 3.2);
+      ctx.fillStyle = '#312416'; ctx.font = '700 12.5px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), sx + 12, ry - 3.2);
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
       ctx.fillStyle = got ? '#2f2a1e' : '#4e3e2a'; ctx.font = '700 15.5px "Palatino Linotype", Georgia, serif';
-      ctx.fillText(lm.name, x + 47, ry);
-      ctx.font = '12px "Segoe UI", sans-serif'; ctx.fillStyle = '#7a6246';
-      ctx.fillText(LM_TYPE_LABEL[lm.type] || lm.type, x + 47, ry + 13);
-      ctx.textAlign = 'right'; ctx.font = '700 14px Georgia, serif'; ctx.fillStyle = got ? '#a5672c' : 'rgba(122,98,70,.45)';
-      ctx.fillText(got ? '✓' : '·', x + w - 14, ry);
+      ctx.fillText(lm.name, sx + 30, ry);
+      ctx.font = '10.5px "Segoe UI", sans-serif'; ctx.fillStyle = '#7a6246';
+      ctx.fillText(LM_TYPE_LABEL[lm.type] || lm.type, sx + 30, ry + 12);
+      ctx.textAlign = 'right'; ctx.font = '700 13px Georgia, serif'; ctx.fillStyle = got ? '#a5672c' : 'rgba(122,98,70,.45)';
+      ctx.fillText(got ? '✓' : '·', sx + colW - 6, ry);
     });
     ctx.restore();
   }
@@ -454,7 +533,8 @@
     ctx.fillText('VOYAGE TALLY', x + 20, y + 32);
     const rows = [
       ['Islands charted', c.islands, c.islandsTotal], ['Landmarks found', c.landmarks, c.landmarksTotal],
-      ['Tide pearls', c.pearls, c.pearlsTotal], ['Postcards taken', c.photos, c.photosTotal],
+      ['Tide pearls', c.pearls, c.pearlsTotal], ['Message bottles', c.bottles, c.bottlesTotal],
+      ['Postcards taken', c.photos, c.photosTotal],
       ['Townsfolk met', c.townsfolk, c.townsfolkTotal], ['Voyages complete', c.quests, c.questsTotal],
     ];
     rows.forEach(([label, n, total], i) => {
@@ -486,5 +566,5 @@
     ctx.restore();
   }
 
-  TIDE.Map = { drawMinimap, drawFullMap };
+  TIDE.Map = { drawMinimap, drawFullMap, drawCompass };
 })();
