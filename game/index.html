@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidebound Isles — a golden-hour open-world voyage</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><canvas id="glcanvas" aria-label="Tidebound Isles 3D world"></canvas></div>
+
+<div id="hud" class="hidden">
+  <header id="brand">
+    <div class="brand-kicker">A GOLDEN-HOUR VOYAGE</div>
+    <div class="brand-name">TIDEBOUND <i>ISLES</i></div>
+  </header>
+
+  <section id="quest-panel" aria-label="Voyage log">
+    <div class="panel-head"><span>VOYAGE LOG</span><span class="panel-hint"><kbd>Tab</kbd> switch course</span></div>
+    <div id="quest-list"></div>
+  </section>
+
+  <aside id="right-stack">
+    <div id="minimap-wrap"><canvas id="minimap" width="600" height="600"></canvas><div id="minimap-label">SEA CHART</div></div>
+    <div id="objective-pill"><div id="obj-arrow">▲</div><div class="obj-copy"><div class="obj-eyebrow">TRACKED COURSE</div><div id="obj-label">—</div></div><div id="obj-dist">—</div></div>
+  </aside>
+
+  <div id="race-hud" class="hidden">
+    <span class="race-title">SUNSET REGATTA</span>
+    <span id="race-ring">RING 1 / 10</span>
+    <span id="race-time">1:05.0</span>
+  </div>
+
+  <div id="location-banner" class="hidden"><span id="location-name">LANTERN CAY</span><span id="location-sub">Where every voyage begins</span></div>
+  <div id="toast-host"></div>
+  <div id="quest-banner" class="hidden"><div class="qb-kicker">VOYAGE COMPLETE</div><div id="qb-title">—</div><div id="qb-sub">—</div></div>
+  <div id="prompt" class="hidden"><span class="keycap">E</span><span id="prompt-text">Interact</span></div>
+
+  <div id="helm">
+    <div class="helm-speed"><span id="speed">0.0</span><span class="helm-unit">KNOTS</span></div>
+    <div class="boost-wrap"><div class="boost-label">WIND BOOST</div><div class="boost-track"><div id="boost-fill"></div></div></div>
+  </div>
+  <div id="hints"><kbd>WASD</kbd> SAIL &nbsp;·&nbsp; <kbd>SHIFT</kbd> BOOST &nbsp;·&nbsp; <kbd>E</kbd> INTERACT &nbsp;·&nbsp; <kbd>M</kbd> CHART &nbsp;·&nbsp; <kbd>ESC</kbd> PAUSE</div>
+</div>
+
+<div id="start-screen" class="screen">
+  <div class="start-gradient"></div>
+  <div class="start-copy">
+    <div class="start-kicker">AN ORIGINAL OPEN-WORLD VOYAGE · 2026</div>
+    <h1>TIDEBOUND<br><span>ISLES</span></h1>
+    <p class="start-lede">Golden hour is falling on the archipelago. Take the tiller of a small sailboat, wake five sleeping islands, and chase the last light across the water.</p>
+    <div class="start-points">
+      <span>Five hand-built islands</span><span>Three lights to kindle</span><span>One letter to deliver</span><span>One ring course at sunset</span>
+    </div>
+    <button id="start-btn" type="button"><span class="btn-small">THE TIDE IS TURNING</span><span class="btn-big">SET SAIL</span><span class="btn-key">ENTER</span></button>
+    <div class="start-meta">Offline · no installs · fixed seed 20261225 · one sitting</div>
+  </div>
+  <aside class="start-card">
+    <div class="card-kicker">SHIP'S CONTROLS</div>
+    <ul class="controls-list">
+      <li><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span><b>Sail &amp; steer</b><small>or the arrow keys</small></span></li>
+      <li><span class="keys"><kbd>SHIFT</kbd></span><span><b>Wind boost</b><small>hold for a burst of speed</small></span></li>
+      <li><span class="keys"><kbd>E</kbd></span><span><b>Interact</b><small>light, collect, deliver, race</small></span></li>
+      <li><span class="keys"><kbd>TAB</kbd></span><span><b>Switch course</b><small>cycle your tracked objective</small></span></li>
+      <li><span class="keys"><kbd>M</kbd></span><span><b>Open the sea chart</b><small>fullscreen map of the isles</small></span></li>
+      <li><span class="keys"><kbd>ESC</kbd></span><span><b>Pause</b><small>or close the chart</small></span></li>
+      <li><span class="keys"><kbd>DRAG</kbd><kbd>SCROLL</kbd></span><span><b>Look around</b><small>drag to orbit · wheel to zoom</small></span></li>
+    </ul>
+    <div class="start-tip">Your first letter waits at the Lantern Cay dock. Look for the golden light pillar.</div>
+  </aside>
+</div>
+
+<div id="pause-screen" class="screen hidden">
+  <div class="pause-card">
+    <div class="start-kicker">THE HELM IS IDLE</div>
+    <h2>ANCHORED</h2>
+    <p>The isles will wait. Your voyage log is just where you left it.</p>
+    <div class="pause-buttons">
+      <button id="resume-btn" type="button" class="pill-btn">RESUME VOYAGE</button>
+      <button id="restart-btn" type="button" class="pill-btn ghost">RESTART FROM LANTERN CAY</button>
+    </div>
+    <div class="pause-keys"><kbd>WASD</kbd> sail · <kbd>SHIFT</kbd> boost · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>ESC</kbd> resume</div>
+  </div>
+</div>
+
+<div id="map-screen" class="hidden"><canvas id="map-canvas"></canvas></div>
+<div id="error-box" class="hidden"><h2>Tidebound Isles needs WebGL 2</h2><p>Open this page in a current desktop browser with hardware acceleration enabled.</p></div>
+
+<script src="src/math.js"></script>
+<script src="src/gl.js"></script>
+<script src="src/models.js"></script>
+<script src="src/world.js"></script>
+<script src="src/map.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
