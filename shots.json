@@ -1,30 +1,30 @@
 [
   {
-    "name": "01-archipelago-hero.jpg",
-    "original": "screenshots/originals-1920x1080/01-archipelago-hero.jpg",
-    "title": "Archipelago hero — round 2",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; after Start, Lighthouse quest tracked, wide chase camera (zoom 2.2)",
-    "view": "Lantern Cay, Grand Lighthouse, harbor cranes, townsfolk, 9-entry Voyage Log, Landmarks 1/14 counter"
+    "name": "01-title-screen.jpg",
+    "original": "screenshots/originals-1920x1080/01-title-screen.jpg",
+    "title": "Title screen — TIDEBOUND ISLES over the live archipelago vista",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; opening frame, live slow-drift start camera, menu SET SAIL / CHART / CONTROLS, feature line with real counts",
+    "view": "TIDEBOUND ISLES typography, 5 islands · 28 landmarks · 12 voyages · 10 islanders · 8 tide pearls · 5 message bottles · 4 postcard views · rival-boat race, three menu buttons"
   },
   {
-    "name": "02-landmark-closeup.jpg",
-    "original": "screenshots/originals-1920x1080/02-landmark-closeup.jpg",
-    "title": "The Saltgate Arch — new landmark close-up",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; fresh start, sail to The Saltgate Arch, discovery toast (2/14) visible",
-    "view": "The Saltgate Arch, boat, Landmark charted toast, Landmarks 2/14 counter, lighthouse and windmill backgrounds"
+    "name": "02-sailing-hero-hud.jpg",
+    "original": "screenshots/originals-1920x1080/02-sailing-hero-hud.jpg",
+    "title": "Sailing hero with full information HUD — dusk, beam and wake",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; Letter + Kindle the Coast done (dusk 0.69), holding W at speed, fires quest tracked, zoom 1.55",
+    "view": "compass strip, top counter row, active-voyage tracker (name/objective/distance/progress), 12-entry Voyage Log, minimap, lighthouse landmark + beam, spare sails, wake, objective pillar"
   },
   {
-    "name": "03-townsfolk-dialogue.jpg",
-    "original": "screenshots/originals-1920x1080/03-townsfolk-dialogue.jpg",
-    "title": "Maren the Postmistress — townsfolk dialogue",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; letter taken, E talks to Maren at Lantern Cay dock, dialogue box open",
-    "view": "Maren nameplate, 9-entry Voyage Log, Townsfolk met 1/10, dialogue box with role and E-continue prompt"
+    "name": "03-harbor-dialogue-hud.jpg",
+    "original": "screenshots/originals-1920x1080/03-harbor-dialogue-hud.jpg",
+    "title": "Harbor close-up — Maren dialogue with dense quay props",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; letter taken, E talks to Maren at the Lantern Cay dock, full HUD visible, zoom 1.22",
+    "view": "Maren nameplate + dialogue box, harbor cranes, crates, barrels, nets, moored rowboats, pennant strings, harbor gulls, counter row 1/28 · 1/10, 12-entry Voyage Log"
   },
   {
     "name": "04-landmark-chart.jpg",
     "original": "screenshots/originals-1920x1080/04-landmark-chart.jpg",
-    "title": "Fullscreen landmark chart — 14/14 charted, 9/9 voyages",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; all nine voyages complete, M opens the redesigned fullscreen chart",
-    "view": "14 numbered landmark register, all island names, voyage tally 14/14 8/8 4/4 10/10 9/9, legend, compass"
+    "title": "Fullscreen chart — 28 landmarks, 11/12 voyages, route marker",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; all 28 landmarks charted, 8/8 tide pearls, 5/5 message bottles, 4/4 postcards, 10/10 townsfolk, 11/12 voyages; cargo voyage tracked",
+    "view": "28-name two-column Landmark Register, TRACKED VOYAGE — Take the cargo for the Shrine, dotted route + star, Voyage Tally, legend with message bottle, compass rose, all island labels"
   }
 ]
