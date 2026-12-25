@@ -1,7 +1,7 @@
 // Tidebound Isles — the grader entrypoint (Node 22, standard library only).
 // It copies the static game and the dossier-sized screenshots into /output,
 // then writes /output/dossier.json using the kit's vendored buildDossier.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -25,10 +25,12 @@ for (const name of readdirSync(out)) rmSync(join(out, name), { recursive: true, 
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 
-// Full-resolution captures stay in screenshots/ for the repository. The copies in
-// dossier-shots/ are the same captures at the dossier gate's 1280-long-side cap.
-const dossierShots = existsSync(join(here, 'dossier-shots')) ? join(here, 'dossier-shots') : join(here, 'screenshots');
-cpSync(dossierShots, join(out, 'screenshots'), { recursive: true });
+// The top level of screenshots/ holds the gate-sized 1280x720 renders (under 256 KiB).
+// The 1920x1080 masters live beside them in screenshots/originals-1920x1080/ and stay
+// in the repository; only the top-level files are copied into /output.
+for (const entry of readdirSync(join(here, 'screenshots'), { withFileTypes: true })) {
+  if (entry.isFile()) copyFileSync(join(here, 'screenshots', entry.name), join(out, 'screenshots', entry.name));
+}
 
 try {
   const dossier = buildDossier(out, caps);

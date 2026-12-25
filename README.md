@@ -37,21 +37,20 @@ The five islands are Lantern Cay, Windmill Rise, Emberpeak, Shrine of Tides and 
 
 ## Screenshot notes
 
-`screenshots/` holds four real 1920×1080 gameplay captures taken with headless Chrome against the running game (PNG masters in `../final-shots` were converted to JPEG, never composited or retouched):
+`screenshots/originals-1920x1080/` holds the four real 1920×1080 gameplay captures taken with headless Chrome against the running game (never composited or retouched). The four matching top-level files are the same frames scaled to 1280×720 and kept under 256 KiB, because make.fun's dossier gate caps screenshots at a 1280-long side; `main.ts` copies those top-level files into its output.
 
 1. `01-archipelago-hero.jpg` — the cover: Lantern Cay, its Grand Lighthouse and the boat, with the voyage log and tracked Light the Grand Lighthouse course visible.
 2. `02-lighthouse-closeup.jpg` — the Grand Lighthouse after lighting (1/3), its beams across the sky, with the boat at the shore and the HUD.
 3. `03-regatta-quest.jpg` — Regatta at Sunset in progress at Ring 4 / 10 with timer, tracked-course arrow, light pillar and voyage log.
 4. `04-sea-chart.jpg` — the fullscreen Chart of the Tidebound Isles with all five islands charted, sailing lanes, ring course, landmarks, legend and compass rose.
 
-`dossier-shots/` contains the same four captures scaled to 1280×720 and under 256 KiB for the make.fun dossier's screenshot limits (the repository `screenshots/` stay at 1920×1080 as asked).
+The top-level files are the dossier-gate-sized copies; the full-resolution masters stay alongside them in `screenshots/originals-1920x1080/`.
 
 ## Repository layout
 
 - `game/` — the playable static site: `index.html`, `style.css`, `src/math.js`, `src/gl.js`, `src/models.js`, `src/world.js`, `src/map.js`, `src/audio.js`, `src/game.js`.
-- `screenshots/` — four 1920×1080 gameplay captures.
-- `dossier-shots/` — dossier-sized copies used by `main.ts`.
-- `main.ts` — Node 22 grader entrypoint: copies `game/` and the dossier screenshots to `$MAKEFUN_OUTPUT_DIR` (default `/output`) and writes `dossier.json` with the kit's `buildDossier` from `vendor/makefun-game.ts`.
+- `screenshots/` — four gate-sized 1280×720 copies, plus `originals-1920x1080/` with the four 1920×1080 masters.
+- `main.ts` — Node 22 grader entrypoint: copies `game/` and the top-level screenshots to `$MAKEFUN_OUTPUT_DIR` (default `/output`) and writes `dossier.json` with the kit's `buildDossier` from `vendor/makefun-game.ts`.
 - `vendor/makefun-game.ts` — the kit's vendored dossier library, byte-for-byte unchanged.
 - `serve.ts` — the kit's tiny static dev server for `game/`.
 - `shots.json` — capture notes for the four screenshots.

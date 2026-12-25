@@ -1,24 +1,28 @@
 [
   {
     "name": "01-archipelago-hero.jpg",
+    "original": "screenshots/originals-1920x1080/01-archipelago-hero.jpg",
     "title": "Archipelago hero",
     "capture": "1920x1080 headless Chrome, 2026-12-25; after Start, Lighthouse quest tracked, wide chase camera (zoom 2.2)",
     "view": "Lantern Cay, Grand Lighthouse, boat, ring course, voyage log"
   },
   {
     "name": "02-lighthouse-closeup.jpg",
+    "original": "screenshots/originals-1920x1080/02-lighthouse-closeup.jpg",
     "title": "Lighthouse close-up with the boat",
     "capture": "1920x1080 headless Chrome, 2026-12-25; Grand Lighthouse lit (1/3), boat at the shore, beam active",
     "view": "Grand Lighthouse, boat, beam, voyage log"
   },
   {
     "name": "03-regatta-quest.jpg",
+    "original": "screenshots/originals-1920x1080/03-regatta-quest.jpg",
     "title": "Quest in progress — Regatta at Sunset",
     "capture": "1920x1080 headless Chrome, 2026-12-25; ring 3 passed, ring 4 ahead, timer running",
     "view": "ring 4 with halo, objective pillar, tracked arrow, race HUD, voyage log"
   },
   {
     "name": "04-sea-chart.jpg",
+    "original": "screenshots/originals-1920x1080/04-sea-chart.jpg",
     "title": "Fullscreen Chart of the Tidebound Isles",
     "capture": "1920x1080 headless Chrome, 2026-12-25; all five islands charted, M opens the chart",
     "view": "fullscreen parchment chart: islands, landmarks, lanes, ring course, legend, compass"
