@@ -2,29 +2,29 @@
   {
     "name": "01-archipelago-hero.jpg",
     "original": "screenshots/originals-1920x1080/01-archipelago-hero.jpg",
-    "title": "Archipelago hero",
+    "title": "Archipelago hero — round 2",
     "capture": "1920x1080 headless Chrome, 2026-12-25; after Start, Lighthouse quest tracked, wide chase camera (zoom 2.2)",
-    "view": "Lantern Cay, Grand Lighthouse, boat, ring course, voyage log"
+    "view": "Lantern Cay, Grand Lighthouse, harbor cranes, townsfolk, 9-entry Voyage Log, Landmarks 1/14 counter"
   },
   {
-    "name": "02-lighthouse-closeup.jpg",
-    "original": "screenshots/originals-1920x1080/02-lighthouse-closeup.jpg",
-    "title": "Lighthouse close-up with the boat",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; Grand Lighthouse lit (1/3), boat at the shore, beam active",
-    "view": "Grand Lighthouse, boat, beam, voyage log"
+    "name": "02-landmark-closeup.jpg",
+    "original": "screenshots/originals-1920x1080/02-landmark-closeup.jpg",
+    "title": "The Saltgate Arch — new landmark close-up",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; fresh start, sail to The Saltgate Arch, discovery toast (2/14) visible",
+    "view": "The Saltgate Arch, boat, Landmark charted toast, Landmarks 2/14 counter, lighthouse and windmill backgrounds"
   },
   {
-    "name": "03-regatta-quest.jpg",
-    "original": "screenshots/originals-1920x1080/03-regatta-quest.jpg",
-    "title": "Quest in progress — Regatta at Sunset",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; ring 3 passed, ring 4 ahead, timer running",
-    "view": "ring 4 with halo, objective pillar, tracked arrow, race HUD, voyage log"
+    "name": "03-townsfolk-dialogue.jpg",
+    "original": "screenshots/originals-1920x1080/03-townsfolk-dialogue.jpg",
+    "title": "Maren the Postmistress — townsfolk dialogue",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; letter taken, E talks to Maren at Lantern Cay dock, dialogue box open",
+    "view": "Maren nameplate, 9-entry Voyage Log, Townsfolk met 1/10, dialogue box with role and E-continue prompt"
   },
   {
-    "name": "04-sea-chart.jpg",
-    "original": "screenshots/originals-1920x1080/04-sea-chart.jpg",
-    "title": "Fullscreen Chart of the Tidebound Isles",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; all five islands charted, M opens the chart",
-    "view": "fullscreen parchment chart: islands, landmarks, lanes, ring course, legend, compass"
+    "name": "04-landmark-chart.jpg",
+    "original": "screenshots/originals-1920x1080/04-landmark-chart.jpg",
+    "title": "Fullscreen landmark chart — 14/14 charted, 9/9 voyages",
+    "capture": "1920x1080 headless Chrome, 2026-12-25; all nine voyages complete, M opens the redesigned fullscreen chart",
+    "view": "14 numbered landmark register, all island names, voyage tally 14/14 8/8 4/4 10/10 9/9, legend, compass"
   }
 ]
