@@ -79,6 +79,35 @@
       const g = ctx.createGain(); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
       o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.35);
     }
+    bell() {
+      if (!this.started || !this.ctx || this.ctx.state !== 'running') return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      [196, 392, 587.33, 784].forEach((f, i) => {
+        const o = ctx.createOscillator(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = f;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07 / (1 + i * 0.4), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2 - i * 0.3);
+        o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 3.3);
+      });
+    }
+    shutter() {
+      if (!this.started || !this.ctx || this.ctx.state !== 'running') return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.06), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * 0.5;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200;
+      const g = ctx.createGain(); g.gain.value = 0.12;
+      src.connect(hp); hp.connect(g); g.connect(this.master); src.start(t);
+    }
+    horn() {
+      if (!this.started || !this.ctx || this.ctx.state !== 'running') return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      [146.83, 185].forEach((f, i) => {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.03, t + 0.45);
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+        o.connect(lp); lp.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.6);
+      });
+    }
   }
 
   TIDE.AudioEngine = AudioEngine;

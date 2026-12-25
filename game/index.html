@@ -24,6 +24,11 @@
   <aside id="right-stack">
     <div id="minimap-wrap"><canvas id="minimap" width="600" height="600"></canvas><div id="minimap-label">SEA CHART</div></div>
     <div id="objective-pill"><div id="obj-arrow">▲</div><div class="obj-copy"><div class="obj-eyebrow">TRACKED COURSE</div><div id="obj-label">—</div></div><div id="obj-dist">—</div></div>
+    <div id="tally-panel">
+      <div class="tally"><span class="tally-ico">✦</span><span class="tally-label">Landmarks</span><b id="landmark-count">0 / 14</b></div>
+      <div class="tally"><span class="tally-ico pearl">●</span><span class="tally-label">Tide pearls</span><b id="pearl-count">0 / 8</b></div>
+      <div class="tally"><span class="tally-ico">☺</span><span class="tally-label">Townsfolk met</span><b id="npc-count">0 / 10</b></div>
+    </div>
   </aside>
 
   <div id="race-hud" class="hidden">
@@ -36,6 +41,15 @@
   <div id="toast-host"></div>
   <div id="quest-banner" class="hidden"><div class="qb-kicker">VOYAGE COMPLETE</div><div id="qb-title">—</div><div id="qb-sub">—</div></div>
   <div id="prompt" class="hidden"><span class="keycap">E</span><span id="prompt-text">Interact</span></div>
+  <div id="world-labels"></div>
+  <div id="dialogue-box" class="hidden">
+    <div id="dialogue-initial" class="dlg-portrait">M</div>
+    <div class="dlg-main">
+      <div class="dlg-head"><span id="dialogue-name">Maren</span><span id="dialogue-role">Postmistress</span><span id="dialogue-progress">1 / 2</span></div>
+      <div id="dialogue-text">—</div>
+      <div class="dlg-hint"><kbd>E</kbd> Continue <span>·</span> <kbd>Esc</kbd> Close</div>
+    </div>
+  </div>
 
   <div id="helm">
     <div class="helm-speed"><span id="speed">0.0</span><span class="helm-unit">KNOTS</span></div>
@@ -49,9 +63,9 @@
   <div class="start-copy">
     <div class="start-kicker">AN ORIGINAL OPEN-WORLD VOYAGE · 2026</div>
     <h1>TIDEBOUND<br><span>ISLES</span></h1>
-    <p class="start-lede">Golden hour is falling on the archipelago. Take the tiller of a small sailboat, wake five sleeping islands, and chase the last light across the water.</p>
+    <p class="start-lede">Golden hour is falling on the archipelago. Take the tiller of a small sailboat, wake five sleeping islands, chart fourteen landmarks, meet ten islanders, and chase the last light across the water.</p>
     <div class="start-points">
-      <span>Five hand-built islands</span><span>Three lights to kindle</span><span>One letter to deliver</span><span>One ring course at sunset</span>
+      <span>5 islands</span><span>14 charted landmarks</span><span>9 voyages</span><span>10 islanders</span><span>8 tide pearls</span><span>4 postcard views</span><span>Rival-boat race</span>
     </div>
     <button id="start-btn" type="button"><span class="btn-small">THE TIDE IS TURNING</span><span class="btn-big">SET SAIL</span><span class="btn-key">ENTER</span></button>
     <div class="start-meta">Offline · no installs · fixed seed 20261225 · one sitting</div>
@@ -61,13 +75,13 @@
     <ul class="controls-list">
       <li><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span><b>Sail &amp; steer</b><small>or the arrow keys</small></span></li>
       <li><span class="keys"><kbd>SHIFT</kbd></span><span><b>Wind boost</b><small>hold for a burst of speed</small></span></li>
-      <li><span class="keys"><kbd>E</kbd></span><span><b>Interact</b><small>light, collect, deliver, race</small></span></li>
+      <li><span class="keys"><kbd>E</kbd></span><span><b>Interact / talk</b><small>light, dive, photograph, talk, race</small></span></li>
       <li><span class="keys"><kbd>TAB</kbd></span><span><b>Switch course</b><small>cycle your tracked objective</small></span></li>
       <li><span class="keys"><kbd>M</kbd></span><span><b>Open the sea chart</b><small>fullscreen map of the isles</small></span></li>
       <li><span class="keys"><kbd>ESC</kbd></span><span><b>Pause</b><small>or close the chart</small></span></li>
       <li><span class="keys"><kbd>DRAG</kbd><kbd>SCROLL</kbd></span><span><b>Look around</b><small>drag to orbit · wheel to zoom</small></span></li>
     </ul>
-    <div class="start-tip">Your first letter waits at the Lantern Cay dock. Look for the golden light pillar.</div>
+    <div class="start-tip">Your first letter waits at the Lantern Cay dock. Follow the golden light pillar — nine voyages, fourteen landmarks and ten islanders are out there.</div>
   </aside>
 </div>
 
@@ -85,6 +99,7 @@
 </div>
 
 <div id="map-screen" class="hidden"><canvas id="map-canvas"></canvas></div>
+<div id="photo-flash"></div>
 <div id="error-box" class="hidden"><h2>Tidebound Isles needs WebGL 2</h2><p>Open this page in a current desktop browser with hardware acceleration enabled.</p></div>
 
 <script src="src/math.js"></script>
