@@ -362,7 +362,9 @@
     const steer = (right ? 1 : 0) - (left ? 1 : 0);
     b.steer = damp(b.steer, steer, 5, dt);
     const turn = 1.1 * (0.3 + 0.7 * clamp(Math.abs(b.speed) / 7, 0, 1));
-    b.heading = wrapAngle(b.heading + steer * turn * dt);
+    // Heading is counter-clockwise from +Z (forward = sin h, cos h): port/left
+    // turns increase it, while starboard/right (steer = +1) must decrease it.
+    b.heading = wrapAngle(b.heading - steer * turn * dt);
     b.x += Math.sin(b.heading) * b.speed * dt;
     b.z += Math.cos(b.heading) * b.speed * dt;
     b.hitCd = Math.max(0, b.hitCd - dt);
@@ -565,7 +567,9 @@
     const target = getTarget();
     if (target) {
       const dx = target.x - b.x, dz = target.z - b.z;
-      const rightComp = dx * Math.cos(b.heading) - dz * Math.sin(b.heading);
+      // From the chase camera, screen-right is (-cos h, +sin h) in world XZ;
+      // project the target onto that axis and the forward axis (sin h, cos h).
+      const rightComp = dz * Math.sin(b.heading) - dx * Math.cos(b.heading);
       const fwdComp = dx * Math.sin(b.heading) + dz * Math.cos(b.heading);
       $('obj-arrow').style.transform = 'rotate(' + Math.atan2(rightComp, fwdComp) + 'rad)';
       $('obj-label').textContent = target.label;
