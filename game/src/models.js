@@ -51,6 +51,7 @@
       m,
       p: (x, y, z) => M4.transformPoint(m, [x, y, z]),
       limb: (mb, a, b, r0, r1, sides, color, opts) => limb(mb, M4.transformPoint(m, a), M4.transformPoint(m, b), r0, r1, sides, color, opts),
+      quad: (mb, a, b, c, d, color, emissive = 0) => mb.quad(M4.transformPoint(m, a), M4.transformPoint(m, b), M4.transformPoint(m, c), M4.transformPoint(m, d), color, emissive),
       box: (mb, c, s, color, opts = {}) => {
         const w = M4.transformPoint(m, c);
         mb.box(w, s, color, { ...opts, rotY: yaw + (opts.rotY || 0), rotZ: roll + (opts.rotZ || 0), rotX: pitch + (opts.rotX || 0) });
@@ -709,7 +710,315 @@
     limb(mb, [0.55, 0.95, -3.0], [0.7, 2.0, -3.15], 0.06, 0.05, 5, C.darkWood);
     mb.box([0.7, 2.02, -3.15], [0.34, 0.42, 0.34], C.window, { emissive: 1.6 });
     glowMb.icosa([0.7, 2.02, -3.15], 0.42, [1.0, 0.56, 0.2, 0.8], { jitter: 0.04 });
+    // Bowsprit, deck cargo, coiled rope and a bow lantern for a lived-in boat.
+    limb(mb, [0, 1.1, 3.3], [0, 1.68, 4.85], 0.08, 0.045, 5, C.darkWood);
+    mb.box([-0.52, 1.02, -0.15], [0.56, 0.42, 0.58], C.lightWood, { rotY: 0.2 });
+    mb.box([-0.52, 1.26, -0.15], [0.6, 0.06, 0.62], C.wood, { rotY: 0.2 });
+    mb.cylinder([0.64, 0.86, -0.45], 0.25, 0.22, 0.46, 8, C.wood, { topColor: C.lightWood });
+    mb.cylinder([0.08, 0.83, 0.98], 0.27, 0.25, 0.09, 9, col('#c9b184'));
+    mb.cylinder([0.08, 0.9, 0.98], 0.17, 0.16, 0.07, 8, col('#b59a6c'));
+    mb.box([0, 1.42, 3.22], [0.24, 0.3, 0.24], C.window, { emissive: 1.35 });
+    mb.box([0, 1.6, 3.22], [0.34, 0.08, 0.34], C.darkWood);
     return { wake: [0, 0.05, -3.0], mastTop };
+  }
+
+  // ---------- Round-2 landmark, town and collectible models ----------
+  function townsfolk(mb, opts = {}) {
+    const s = opts.scale || 1;
+    const asCol = (v, fb) => (typeof v === 'string' ? col(v) : (v || fb));
+    const coat = asCol(opts.coat, col('#2a4d6b'));
+    const trim = asCol(opts.trim, C.gold);
+    const pants = asCol(opts.pants, col('#263445'));
+    const skin = asCol(opts.skin, C.skin);
+    const hair = asCol(opts.hair, col('#3a2a22'));
+    const p = (x, y, z) => [x * s, y * s, z * s];
+    for (const sx of [-0.16, 0.16]) {
+      mb.box(p(sx, 0.38, 0), [0.22 * s, 0.74 * s, 0.26 * s], pants);
+      mb.box(p(sx, 0.08, 0.05), [0.25 * s, 0.18 * s, 0.38 * s], col('#2b2220'));
+    }
+    mb.box(p(0, 1.08, 0), [0.68 * s, 0.86 * s, 0.44 * s], coat);
+    mb.box(p(0, 0.68, 0), [0.72 * s, 0.16 * s, 0.48 * s], trim);
+    mb.box(p(0, 1.36, 0.2 * s), [0.46 * s, 0.18 * s, 0.12 * s], trim);
+    limb(mb, p(-0.4, 1.42, 0), p(-0.52, 0.98, 0.05), 0.12 * s, 0.1 * s, 6, coat);
+    mb.icosa(p(-0.52, 0.94, 0.06), 0.13 * s, skin, { jitter: 0.05 });
+    if (opts.pose === 'wave') {
+      limb(mb, p(0.4, 1.42, 0), p(0.62, 1.72, 0.1), 0.12 * s, 0.1 * s, 6, coat);
+      limb(mb, p(0.62, 1.72, 0.1), p(0.68, 2.02, 0.12), 0.1 * s, 0.09 * s, 6, coat);
+      mb.icosa(p(0.68, 2.06, 0.12), 0.13 * s, skin, { jitter: 0.05 });
+    } else if (opts.pose === 'hold') {
+      limb(mb, p(0.4, 1.42, 0), p(0.55, 1.1, 0.3), 0.12 * s, 0.1 * s, 6, coat);
+      mb.icosa(p(0.55, 1.06, 0.32), 0.13 * s, skin, { jitter: 0.05 });
+    } else {
+      limb(mb, p(0.4, 1.42, 0), p(0.52, 0.98, 0.05), 0.12 * s, 0.1 * s, 6, coat);
+      mb.icosa(p(0.52, 0.94, 0.06), 0.13 * s, skin, { jitter: 0.05 });
+    }
+    mb.icosa(p(0, 1.82, 0.02), 0.27 * s, skin, { jitter: 0.06, scale: [0.95, 1.08, 0.95] });
+    mb.icosa(p(0, 1.98, -0.05), 0.27 * s, hair, { jitter: 0.1, scale: [1.02, 0.55, 1.02] });
+    if (opts.beard) mb.icosa(p(0, 1.67, 0.2 * s), 0.2 * s, opts.beard === true ? hair : asCol(opts.beard, hair), { jitter: 0.12, scale: [1, 0.9, 0.7] });
+    const hat = opts.hat || 'cap';
+    const hatC = asCol(opts.hatColor, col('#b84830'));
+    if (hat === 'straw') {
+      mb.cylinder(p(0, 2.0, 0.02), 0.47 * s, 0.45 * s, 0.06 * s, 10, col('#e9c97a'));
+      mb.cylinder(p(0, 2.06, 0.02), 0.27 * s, 0.22 * s, 0.2 * s, 10, col('#e9c97a'), { topColor: col('#f1d58d') });
+      mb.cylinder(p(0, 2.06, 0.02), 0.29 * s, 0.28 * s, 0.07 * s, 10, trim, { cap: false });
+    } else if (hat === 'tricorn') {
+      mb.cylinder(p(0, 2.02, 0.02), 0.5 * s, 0.44 * s, 0.07 * s, 9, hatC);
+      mb.cylinder(p(0, 2.08, 0.02), 0.27 * s, 0.23 * s, 0.22 * s, 9, hatC, { topColor: TIDE.scaleColor(hatC, 1.12) });
+      mb.box(p(0, 2.1, 0.32 * s), [0.62 * s, 0.06 * s, 0.22 * s], hatC);
+    } else if (hat === 'hood') {
+      mb.icosa(p(0, 1.95, -0.04), 0.37 * s, coat, { jitter: 0.08, scale: [1.05, 1.08, 0.98] });
+    } else if (hat === 'kerchief') {
+      mb.cylinder(p(0, 2.01, 0), 0.3 * s, 0.26 * s, 0.15 * s, 9, trim, { topColor: trim });
+    } else if (hat === 'cap') {
+      mb.cylinder(p(0, 2.02, 0), 0.31 * s, 0.29 * s, 0.17 * s, 9, hatC, { topColor: TIDE.scaleColor(hatC, 1.12) });
+      mb.box(p(0, 2.03, 0.28 * s), [0.5 * s, 0.06 * s, 0.3 * s], hatC);
+    }
+    if (opts.apron) mb.box(p(0, 1.05, 0.24 * s), [0.46 * s, 0.74 * s, 0.06 * s], asCol(opts.apron, C.cream));
+    if (opts.satchel) {
+      const sc = asCol(opts.satchel, C.wood);
+      mb.box(p(0.42, 1.0, 0.08), [0.24 * s, 0.32 * s, 0.18 * s], sc);
+      limb(mb, p(-0.3, 1.5, 0.1), p(0.42, 1.15, 0.12), 0.04 * s, 0.04 * s, 4, sc);
+    }
+    if (opts.lantern) mb.box(p(-0.64, 0.92, 0.1), [0.2 * s, 0.28 * s, 0.2 * s], C.window, { emissive: 1.5 });
+    if (opts.tool === 'staff') limb(mb, p(-0.66, 0.2, 0.12), p(-0.68, 2.1, 0.12), 0.05 * s, 0.04 * s, 5, C.darkWood);
+    return { height: 2.25 * s };
+  }
+
+  function harborCrane(mb, x, y, z, yaw, scale = 1) {
+    const f = frame([x, y, z], yaw); const s = scale;
+    const wood = C.darkWood, wood2 = C.wood, accent = col('#c14d3d');
+    f.box(mb, [0, 0.35 * s, 0], [3.8 * s, 0.7 * s, 2.8 * s], C.stone);
+    f.box(mb, [0, 1.45 * s, 0], [2.6 * s, 1.5 * s, 2.2 * s], wood2);
+    for (const sx of [-1.05, 1.05]) for (const sz of [-0.85, 0.85]) {
+      f.limb(mb, [sx * s, 1.0 * s, sz * s], [sx * s, 8.2 * s, sz * s], 0.16 * s, 0.12 * s, 6, wood);
+    }
+    for (const yy of [2.8, 4.7, 6.6]) f.box(mb, [0, yy * s, 0], [2.35 * s, 0.16 * s, 1.95 * s], wood);
+    f.box(mb, [0, 7.2 * s, 0], [2.45 * s, 1.85 * s, 2.2 * s], col('#d9c6a4'));
+    f.box(mb, [0, 8.3 * s, 0], [2.95 * s, 0.3 * s, 2.75 * s], accent);
+    f.box(mb, [0, 7.25 * s, 1.15 * s], [0.82 * s, 0.7 * s, 0.1 * s], C.window, { emissive: 1.3 });
+    f.limb(mb, [0, 8.0 * s, 0.5 * s], [0, 11.0 * s, 7.6 * s], 0.22 * s, 0.16 * s, 6, wood);
+    f.limb(mb, [0, 8.4 * s, 0.0], [0, 9.9 * s, 4.4 * s], 0.16 * s, 0.12 * s, 6, wood2);
+    const tip = f.p(0, 11.0 * s, 7.5 * s);
+    mb.icosa(tip, 0.36 * s, accent, { jitter: 0.08 });
+    limb(mb, f.p(0, 10.8 * s, 7.35 * s), f.p(0, 4.3 * s, 7.35 * s), 0.05 * s, 0.05 * s, 4, col('#d8c8a4'));
+    f.box(mb, [0, 3.7 * s, 7.35 * s], [1.35 * s, 1.35 * s, 1.35 * s], wood2);
+    f.box(mb, [0, 7.4 * s, -2.1 * s], [1.1 * s, 1.1 * s, 1.1 * s], C.darkStone);
+    f.limb(mb, [0, 8.0 * s, 0], [0, 7.5 * s, -2.1 * s], 0.12 * s, 0.1 * s, 5, wood);
+  }
+
+  function watchtower(mb, glowMb, x, y, z, yaw, scale = 1) {
+    const s = scale; const f = frame([x, y, z], yaw);
+    mb.cylinder([x, y - 0.5 * s, z], 4.4 * s, 4.0 * s, 1.7 * s, 10, C.stone, { topColor: C.lightStone });
+    const th = 7.6 * s;
+    mb.cylinder([x, y + 1.0 * s, z], 3.05 * s, 2.4 * s, th, 10, col('#a69a86'), { topColor: C.lightStone });
+    mb.cylinder([x, y + 3.6 * s, z], 2.9 * s, 2.72 * s, 0.3 * s, 10, C.darkStone, { cap: false });
+    mb.cylinder([x, y + 6.3 * s, z], 2.65 * s, 2.5 * s, 0.28 * s, 10, C.darkStone, { cap: false });
+    f.box(mb, [0, 2.0 * s, 2.7 * s], [1.0 * s, 1.9 * s, 0.35 * s], C.darkWood);
+    for (let i = 0; i < 3; i++) f.box(mb, [2.2 * s * (i % 2 ? 1 : -1), (3.2 + i * 1.7) * s, 1.4 * s], [0.42 * s, 0.7 * s, 0.25 * s], C.window, { emissive: 1.4 });
+    const gy = y + 1.0 * s + th;
+    mb.cylinder([x, gy, z], 2.5 * s, 3.1 * s, 0.5 * s, 10, C.darkWood);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU;
+      f.box(mb, [Math.cos(a) * 2.9 * s, 8.95 * s, Math.sin(a) * 2.9 * s], [0.13 * s, 1.15 * s, 0.13 * s], C.darkWood);
+    }
+    mb.cylinder([x, gy + 0.5 * s, z], 2.25 * s, 2.45 * s, 2.35 * s, 8, col('#ead9b8'), { topColor: C.lightStone });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4;
+      f.box(mb, [Math.cos(a) * 2.22 * s, 9.95 * s, Math.sin(a) * 2.22 * s], [0.55 * s, 0.78 * s, 0.22 * s], C.window, { emissive: 1.5 });
+    }
+    mb.cone([x, gy + 2.85 * s, z], 3.0 * s, 2.8 * s, 8, col('#1e6676'));
+    mb.icosa([x, gy + 5.9 * s, z], 0.34 * s, C.gold, { emissive: 0.6, jitter: 0.05 });
+    limb(mb, [x, gy + 6.05 * s, z], [x, gy + 7.6 * s, z], 0.08 * s, 0.03 * s, 5, C.darkWood);
+    const lamp = [x, gy + 5.35 * s, z];
+    glowMb.icosa(lamp, 0.75 * s, [1.0, 0.64, 0.24, 0.9], { jitter: 0.04 });
+    // long banner on the seaward side
+    const b0 = f.p(0, 9.4 * s, 2.9 * s), b1 = f.p(0, 7.9 * s, 2.9 * s), b2 = f.p(1.4 * s, 8.65 * s, 2.9 * s);
+    mb.tri(b0, b1, b2, C.coral); mb.tri(b0, b2, f.p(0.5 * s, 9.2 * s, 2.9 * s), C.gold);
+    return { lamp };
+  }
+
+  function seaArch(mb, x, y, z, yaw, scale = 1, rng) {
+    const s = scale; const f = frame([x, y, z], yaw);
+    const rocks = [col('#7a6a60'), col('#8b796d'), col('#665a54')];
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 5; k++) {
+        const lx = side * (4.8 + (k % 2 ? 0.35 : -0.2)) * s, ly = (0.9 + k * 1.95) * s, lz = rng.range(-0.4, 0.4) * s;
+        mb.icosa(f.p(lx, ly, lz), (2.15 - k * 0.14) * s, rng.pick(rocks), { rng, jitter: 0.22, scale: [1.12, 1.18, 1.0], rotY: rng.range(0, 3) });
+      }
+    }
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7, lx = (-4.9 + 9.8 * t) * s, ly = (9.8 + Math.sin(t * Math.PI) * 3.7) * s, lz = rng.range(-0.3, 0.3) * s;
+      mb.icosa(f.p(lx, ly, lz), (1.7 - 0.35 * Math.abs(t - 0.5)) * s, rng.pick(rocks), { rng, jitter: 0.2, scale: [1.05, 1.0, 1.0], rotY: rng.range(0, 3) });
+    }
+    mb.icosa(f.p(0, 13.9 * s, 0), 2.7 * s, C.grass, { rng, jitter: 0.16, scale: [1.65, 0.45, 1.1] });
+    mb.icosa(f.p(-3.5 * s, 12.5 * s, 0), 1.5 * s, C.grass, { rng, jitter: 0.15, scale: [1.2, 0.5, 1.0] });
+  }
+
+  function whaleboneGate(mb, x, y, z, yaw, scale = 1) {
+    const s = scale; const f = frame([x, y, z], yaw);
+    const bone = col('#e7dcc3'), boneD = col('#c5b79d'), boneHi = col('#f5eedb');
+    f.box(mb, [-3.3 * s, 0.35 * s, 0], [1.9 * s, 0.7 * s, 2.6 * s], C.darkStone);
+    f.box(mb, [3.3 * s, 0.35 * s, 0], [1.9 * s, 0.7 * s, 2.6 * s], C.darkStone);
+    for (const side of [-1, 1]) {
+      let prev = null;
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        const lx = side * (3.3 - 3.0 * t * t) * s;
+        const ly = (0.7 + 9.4 * Math.pow(t, 0.82)) * s;
+        const pt = f.p(lx, ly, 0);
+        if (prev) limb(mb, prev, pt, (0.46 - 0.2 * (k - 1) / 6) * s, (0.46 - 0.2 * k / 6) * s, 7, k % 2 ? bone : boneHi);
+        prev = pt;
+      }
+      // ribs trailing behind the jaw arch
+      for (let j = 0; j < 4; j++) {
+        const zz = (-3.6 + j * 2.2) * s;
+        let p0 = f.p(side * 2.7 * s, 0.5 * s, zz), p1 = f.p(side * 3.0 * s, 3.5 * s, zz), p2 = f.p(side * 1.7 * s, 6.4 * s, zz);
+        limb(mb, p0, p1, 0.26 * s, 0.2 * s, 6, boneD);
+        limb(mb, p1, p2, 0.2 * s, 0.13 * s, 6, bone);
+      }
+    }
+    // spine and a whale skull crowning the gate
+    limb(mb, f.p(0, 10.05 * s, -3.6 * s), f.p(0, 10.25 * s, 4.0 * s), 0.36 * s, 0.3 * s, 7, boneHi);
+    for (let j = 0; j < 5; j++) {
+      const zz = (-3.2 + j * 1.6) * s;
+      f.box(mb, [0, 10.35 * s, zz], [0.5 * s, 0.24 * s, 0.35 * s], boneD);
+    }
+    mb.icosa(f.p(0, 10.45 * s, 4.5 * s), 1.05 * s, boneHi, { jitter: 0.12, scale: [0.85, 1.1, 1.5], rotY: yaw });
+    f.box(mb, [-0.45 * s, 10.1 * s, 5.2 * s], [0.34 * s, 0.34 * s, 0.5 * s], col('#2b2524'));
+    f.box(mb, [0.45 * s, 10.1 * s, 5.2 * s], [0.34 * s, 0.34 * s, 0.5 * s], col('#2b2524'));
+    f.limb(mb, f.p(-0.45 * s, 9.6 * s, 5.1 * s), f.p(0.45 * s, 9.6 * s, 5.1 * s), 0.16 * s, 0.16 * s, 5, boneD);
+  }
+
+  function sunkenBell(mb, glowMb, x, y, z, yaw = 0, scale = 1) {
+    const s = scale; const f = frame([x, y, z], yaw);
+    for (const side of [-1, 1]) {
+      f.box(mb, [side * 2.6 * s, 0.4 * s, 0], [1.0 * s, 0.8 * s, 1.3 * s], C.stone);
+      f.limb(mb, [side * 2.6 * s, 0.8 * s, 0], [side * 2.25 * s, 7.2 * s, 0], 0.25 * s, 0.18 * s, 6, C.darkWood);
+      f.limb(mb, [side * 2.6 * s, 1.0 * s, 0], [side * 1.05 * s, 6.25 * s, 0], 0.13 * s, 0.1 * s, 5, C.wood);
+    }
+    f.limb(mb, [-2.65 * s, 7.0 * s, 0], [2.65 * s, 7.0 * s, 0], 0.27 * s, 0.27 * s, 7, C.darkWood);
+    f.box(mb, [0, 7.25 * s, 0], [2.1 * s, 0.32 * s, 0.65 * s], C.wood);
+    const bellY = y + 5.2 * s;
+    mb.cylinder([x, bellY - 0.95 * s, z], 1.12 * s, 0.38 * s, 1.85 * s, 10, col('#b97c2a'), { topColor: col('#e2b44c') });
+    mb.cylinder([x, bellY - 1.08 * s, z], 1.2 * s, 1.12 * s, 0.2 * s, 10, col('#8d5c20'));
+    mb.icosa([x, bellY - 1.12 * s, z], 0.3 * s, col('#e2b44c'), { jitter: 0.05 });
+    mb.cylinder([x, bellY + 0.9 * s, z], 0.36 * s, 0.2 * s, 0.55 * s, 8, col('#6b4a2a'));
+    limb(mb, [x, bellY + 1.3 * s, z], [x, y + 7.0 * s, z], 0.08 * s, 0.08 * s, 5, col('#3a2c22'));
+    limb(mb, [x + 0.9 * s, y + 6.4 * s, z + 0.2 * s], [x + 1.35 * s, y + 1.7 * s, z + 0.4 * s], 0.055 * s, 0.05 * s, 4, col('#d8c8a4'));
+    glowMb.icosa([x, bellY, z], 1.9 * s, [1.0, 0.68, 0.25, 0.24], { jitter: 0.05 });
+    return { bell: [x, bellY, z] };
+  }
+
+  function crystalGrotto(mb, glowMb, x, y, z, yaw, scale = 1) {
+    const s = scale; const f = frame([x, y, z], yaw); const rng = new TIDE.RNG(3371);
+    const rocks = [col('#5f6e69'), col('#6f7d73'), col('#4f5e5e')];
+    const chunks = [[-5.0, 1.8, -2.0, 4.1], [5.0, 2.0, -2.0, 4.3], [-4.3, 5.3, -1.6, 3.5], [4.3, 5.5, -1.6, 3.5], [0, 7.8, -2.6, 4.3], [-2.5, 3.4, -3.8, 3.5], [2.5, 3.6, -3.8, 3.5], [0, 4.9, -4.3, 4.7]];
+    for (const [lx, ly, lz, rad] of chunks) mb.icosa(f.p(lx * s, ly * s, lz * s), rad * s, rng.pick(rocks), { rng, jitter: 0.24, scale: [1.08, 1.05, 1.0], rotY: rng.range(0, 3) });
+    mb.icosa(f.p(0, 3.2 * s, -3.4 * s), 2.9 * s, col('#182a2c'), { rng, jitter: 0.1, scale: [1.0, 1.15, 0.75] });
+    const gems = [[-2.3, 2.3, 0.6, 0.55, 1.4], [2.0, 2.9, 0.8, 0.48, 1.2], [0.2, 4.3, 0.3, 0.62, 1.7], [-3.9, 6.4, -0.4, 0.42, 1.0], [3.7, 6.8, -0.5, 0.5, 1.1], [0.7, 8.8, -1.0, 0.45, 1.25], [-1.5, 1.2, 1.1, 0.34, 0.9], [3.2, 1.4, 1.2, 0.3, 0.8]];
+    for (const [lx, ly, lz, rad, hh] of gems) {
+      const pos = f.p(lx * s, ly * s, lz * s);
+      mb.octa(pos, rad * s, hh * s, rad * s, col('#5ff5e0'), 1.5);
+    }
+    glowMb.icosa(f.p(0, 3.5 * s, 0.3 * s), 2.6 * s, [0.2, 1.0, 0.86, 0.2], { jitter: 0.05 });
+  }
+
+  function standingStones(mb, glowMb, x, y, z, scale = 1, yaw = 0) {
+    const s = scale; const f = frame([x, y, z], yaw); const rng = new TIDE.RNG(5519);
+    const stones = [col('#8a8072'), col('#756c60'), col('#9a8f7f')];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU + 0.25, r = 7.6 * s;
+      const lx = Math.cos(a) * r, lz = Math.sin(a) * r, h = (3.7 + rng.range(-0.5, 1.0)) * s;
+      f.box(mb, [lx, h / 2, lz], [1.45 * s, h, 0.95 * s], rng.pick(stones), { rotY: -a + rng.range(-0.2, 0.2) });
+      f.box(mb, [lx, h + 0.18 * s, lz], [1.75 * s, 0.42 * s, 1.15 * s], col('#5e5850'), { rotY: -a + 0.1 });
+    }
+    f.box(mb, [0, 1.5 * s, 0], [1.6 * s, 3.0 * s, 1.05 * s], col('#4e4944'));
+    f.box(mb, [0, 1.75 * s, 0.55 * s], [0.52 * s, 1.25 * s, 0.08 * s], col('#ffb347'), { emissive: 1.5 });
+    f.box(mb, [0, 3.15 * s, 0], [1.95 * s, 0.3 * s, 1.3 * s], col('#6d655c'));
+    glowMb.icosa(f.p(0, 1.9 * s, 0.3 * s), 1.25 * s, [1.0, 0.65, 0.25, 0.28], { jitter: 0.05 });
+  }
+
+  function pearlClamMesh() {
+    const mb = new TIDE.MeshBuilder();
+    mb.cylinder([0, -0.55, 0], 1.25, 1.0, 0.75, 8, col('#4f6b70'), { topColor: col('#6f8a86') });
+    mb.icosa([0, 0.18, 0], 0.92, col('#d9b8a8'), { jitter: 0.12, scale: [1.2, 0.28, 0.92] });
+    mb.icosa([0, 0.46, -0.7], 0.84, col('#eccabd'), { jitter: 0.12, scale: [1.12, 0.22, 0.82] });
+    mb.icosa([0, 0.66, 0], 0.4, col('#fff6da'), { jitter: 0.05, emissive: 1.35 });
+    return mb;
+  }
+  function pearlGlowMesh() {
+    const mb = new TIDE.MeshBuilder();
+    mb.icosa([0, 0.68, 0], 0.95, [0.75, 0.95, 1.0, 0.28], { jitter: 0.04 });
+    return mb;
+  }
+
+  function photoFrameMesh() {
+    const mb = new TIDE.MeshBuilder();
+    const gold = col('#ffcf57'), wood = col('#7c5238');
+    for (const sx of [-2.2, 2.2]) mb.box([sx, 1.9, 0], [0.24, 3.8, 0.24], wood);
+    mb.box([0, 3.9, 0], [4.85, 0.28, 0.28], wood);
+    mb.box([0, 1.25, 0], [3.5, 0.16, 0.2], gold, { emissive: 0.7 });
+    mb.box([0, 3.55, 0], [3.5, 0.16, 0.2], gold, { emissive: 0.7 });
+    mb.box([-1.66, 2.4, 0], [0.16, 2.3, 0.2], gold, { emissive: 0.7 });
+    mb.box([1.66, 2.4, 0], [0.16, 2.3, 0.2], gold, { emissive: 0.7 });
+    mb.box([0, 4.12, 0], [0.9, 0.42, 0.26], col('#1d3652'));
+    mb.box([0, 4.12, 0.15], [0.38, 0.3, 0.1], col('#bfe8e5'), { emissive: 0.8 });
+    mb.tri([-2.2, 3.7, 0], [-2.2, 3.15, 0], [-3.15, 3.42, 0], C.coral);
+    mb.tri([2.2, 3.7, 0], [2.2, 3.15, 0], [3.15, 3.42, 0], C.coral);
+    return mb;
+  }
+
+  function dinghyMesh() {
+    const mb = new TIDE.MeshBuilder();
+    const zs = [-1.5, -0.8, 0, 0.8, 1.35], ws = [0.42, 0.7, 0.8, 0.64, 0.2], ds = [0.42, 0.38, 0.36, 0.4, 0.5], ks = [-0.12, -0.2, -0.24, -0.18, -0.05];
+    const prof = (i, s) => [[s * 0.05, ks[i], zs[i]], [s * ws[i] * 0.75, ks[i] + 0.14, zs[i]], [s * ws[i], ds[i], zs[i]]];
+    const pal = [col('#1a606c'), C.lightWood, C.cream];
+    for (const s of [-1, 1]) for (let i = 0; i < zs.length - 1; i++) {
+      const a = prof(i, s), b = prof(i + 1, s);
+      for (let k = 0; k < 2; k++) mb.quad(a[k], b[k], b[k + 1], a[k + 1], pal[k]);
+    }
+    for (let i = 1; i < zs.length - 1; i++) {
+      mb.quad([-ws[i] * 0.9, ds[i] - 0.08, zs[i]], [ws[i] * 0.9, ds[i] - 0.08, zs[i]], [ws[i + 1] * 0.9, ds[i + 1] - 0.08, zs[i + 1]], [-ws[i + 1] * 0.9, ds[i + 1] - 0.08, zs[i + 1]], i % 2 ? C.lightWood : C.wood);
+    }
+    mb.box([0, 0.48, -0.2], [1.25, 0.12, 0.32], C.darkWood);
+    limb(mb, [0, 0.42, 0.35], [0, 2.5, 0.35], 0.06, 0.045, 5, C.darkWood);
+    mb.tri([0, 2.45, 0.32], [0, 2.0, 0.32], [0, 2.22, -0.95], C.paper);
+    mb.box([0.15, 0.78, -0.6], [0.42, 0.42, 0.42], col('#d9c6a4'), { rotY: 0.25 });
+    return mb;
+  }
+
+  function marketStall(mb, x, y, z, yaw, scale = 1, opts = {}) {
+    const f = frame([x, y, z], yaw); const s = scale;
+    const a = typeof opts.a === 'string' ? col(opts.a) : (opts.a || C.coral);
+    const b = typeof opts.b === 'string' ? col(opts.b) : (opts.b || C.cream);
+    const wood = C.wood, dark = C.darkWood;
+    for (const sx of [-1.4, 1.4]) for (const sz of [-0.85, 0.85]) f.limb(mb, [sx * s, 0, sz * s], [sx * s, 2.75 * s, sz * s], 0.1 * s, 0.08 * s, 5, dark);
+    f.box(mb, [0, 0.85 * s, 0.45 * s], [2.9 * s, 0.75 * s, 0.85 * s], wood);
+    f.box(mb, [0, 1.25 * s, 0.45 * s], [3.1 * s, 0.14 * s, 1.0 * s], C.lightWood);
+    for (let i = 0; i < 4; i++) {
+      const x0 = (-1.65 + i * 0.825) * s, x1 = x0 + 0.825 * s;
+      const cc = i % 2 ? a : b;
+      f.quad(mb, [x0, 2.95 * s, -1.15 * s], [x1, 2.95 * s, -1.15 * s], [x1, 2.35 * s, 1.15 * s], [x0, 2.35 * s, 1.15 * s], cc);
+    }
+    f.limb(mb, [-1.55 * s, 2.95 * s, -1.05 * s], [1.55 * s, 2.95 * s, -1.05 * s], 0.08 * s, 0.08 * s, 5, dark);
+    // produce and wares on the counter
+    const fruits = [col('#e65c47'), col('#ffc857'), col('#6fb35a'), col('#f59b3c')];
+    for (let i = 0; i < 6; i++) {
+      const px = (-1.0 + (i % 3) * 0.95) * s, pz = (0.25 + (i > 2 ? 0.45 : 0)) * s;
+      mb.icosa(f.p(px, 1.45 * s, pz), 0.2 * s, fruits[i % fruits.length], { jitter: 0.1 });
+    }
+    f.box(mb, [-1.1 * s, 0.35 * s, -0.9 * s], [0.8 * s, 0.7 * s, 0.8 * s], wood);
+    f.box(mb, [1.15 * s, 0.32 * s, -0.85 * s], [0.9 * s, 0.64 * s, 0.9 * s], C.lightWood);
+  }
+
+  function lampPost(mb, x, y, z, scale = 1, glowMb = null) {
+    const s = scale;
+    mb.cylinder([x, y, z], 0.32 * s, 0.24 * s, 0.4 * s, 6, C.darkStone);
+    limb(mb, [x, y + 0.3 * s, z], [x, y + 3.5 * s, z], 0.09 * s, 0.07 * s, 5, C.darkWood);
+    limb(mb, [x, y + 3.45 * s, z], [x + 0.7 * s, y + 3.75 * s, z], 0.06 * s, 0.05 * s, 5, C.darkWood);
+    mb.box([x + 0.7 * s, y + 3.45 * s, z], [0.36 * s, 0.46 * s, 0.36 * s], C.window, { emissive: 1.55 });
+    mb.box([x + 0.7 * s, y + 3.72 * s, z], [0.46 * s, 0.12 * s, 0.46 * s], C.darkWood);
+    if (glowMb) glowMb.icosa([x + 0.7 * s, y + 3.45 * s, z], 0.4 * s, [1.0, 0.58, 0.22, 0.7], { jitter: 0.04 });
   }
 
   // ---------- Sky furniture and distant silhouettes ----------
@@ -754,5 +1063,7 @@
     limb, frame, palmTree, roundTree, pineTree, bush, rock, cottage, dock, mailbox,
     buildEnvelopeMesh, lighthouse, windmillTower, windmillBlades, shrine, crystalMesh,
     shipwreck, buoy, ringMesh, ringGlowMesh, pillarMesh, boat, cloud, seaStack, birdMesh, C,
+    townsfolk, harborCrane, watchtower, seaArch, whaleboneGate, sunkenBell, crystalGrotto,
+    standingStones, pearlClamMesh, pearlGlowMesh, photoFrameMesh, dinghyMesh, marketStall, lampPost,
   };
 })();

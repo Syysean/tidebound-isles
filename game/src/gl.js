@@ -189,6 +189,9 @@ uniform vec3 uSkyAmbient;
 uniform float uTime;
 uniform float uFogDensity;
 uniform float uShadowOn;
+uniform vec4 uBoat;        // x, z, forward.x, forward.z
+uniform float uBoatSpeed;  // 0..1.6 (scaled by boat speed)
+uniform vec4 uIslands[5];  // x, z, radius, spare
 out vec4 outColor;
 float waterShadow(vec4 sc) {
   if (uShadowOn < 0.5) return 1.0;
@@ -207,13 +210,24 @@ float waterShadow(vec4 sc) {
 void main() {
   vec2 p = vWorld.xz;
   float t = uTime;
-  float a1 = p.x * 0.21 + t * 0.82;
-  float a2 = p.y * 0.29 - t * 0.66;
-  float a3 = (p.x + p.y) * 0.13 + t * 0.44;
-  float a4 = (p.x * 0.71 - p.y * 0.63) * 0.57 - t * 1.25;
-  float a5 = (p.x * 0.9 + p.y * 0.4) * 1.35 + t * 2.1;
-  float dhdx = 0.16 * 0.21 * cos(a1) + 0.14 * 0.13 * cos(a3) + 0.05 * 0.71 * 0.57 * cos(a4) + 0.018 * 0.9 * 1.35 * cos(a5);
-  float dhdz = 0.12 * 0.29 * cos(a2) + 0.14 * 0.13 * cos(a3) - 0.05 * 0.63 * 0.57 * cos(a4) + 0.018 * 0.4 * 1.35 * cos(a5);
+  // Open-ocean swell is attenuated close to each island's shoreline.
+  float shelter = 1.0;
+  for (int i = 0; i < 5; i++) {
+    float d = distance(p, uIslands[i].xy);
+    shelter = min(shelter, smoothstep(uIslands[i].z * 0.98, uIslands[i].z * 1.48, d));
+  }
+  float open = mix(0.24, 1.0, shelter);
+  float phase = 0.55 * sin(p.x * 0.043 + p.y * 0.031 + 0.7) + 0.35 * sin(p.y * 0.067 - p.x * 0.019 + 2.1);
+  float swell = 0.85 + 0.3 * sin(p.x * 0.028 + p.y * 0.022 + t * 0.16) + 0.18 * sin(p.x * 0.061 - p.y * 0.047 - t * 0.11 + 1.3);
+  float amp = open * swell;
+  float a1 = p.x * 0.21 + t * 0.82 + phase;
+  float a2 = p.y * 0.29 - t * 0.66 - phase * 0.7;
+  float a3 = (p.x + p.y) * 0.13 + t * 0.44 + phase * 0.5;
+  float a4 = (p.x * 0.71 - p.y * 0.63) * 0.57 - t * 1.25 + phase;
+  float a5 = (p.x * 0.9 + p.y * 0.4) * 1.35 + t * 2.1 - phase * 1.2;
+  float sw = p.x * 0.034 + p.y * 0.027 + t * 0.18 + phase * 0.4;
+  float dhdx = (0.16 * 0.21 * cos(a1) + 0.14 * 0.13 * cos(a3) + 0.05 * 0.71 * 0.57 * cos(a4) + 0.018 * 0.9 * 1.35 * cos(a5)) * amp + 0.05 * 0.034 * cos(sw) * open;
+  float dhdz = (0.12 * 0.29 * cos(a2) + 0.14 * 0.13 * cos(a3) - 0.05 * 0.63 * 0.57 * cos(a4) + 0.018 * 0.4 * 1.35 * cos(a5)) * amp + 0.05 * 0.027 * cos(sw) * open;
   vec3 N = normalize(vec3(-dhdx * 2.6, 1.0, -dhdz * 2.6));
   vec3 V = normalize(uCamPos - vWorld);
   vec3 L = normalize(uSunDir);
@@ -225,17 +239,44 @@ void main() {
   ruv = clamp(ruv, 0.002, 0.998);
   vec3 refl = texture(uReflection, ruv).rgb;
   float sh = waterShadow(uLightVP * vec4(p.x, 0.0, p.y, 1.0));
-  float band = 0.5 + 0.5 * sin(a1 * 1.7 + a3 * 2.0 + p.x * 0.03);
+  float band = 0.5 + 0.5 * sin(a1 * 1.7 + a3 * 2.0 + p.x * 0.03 + phase);
   vec3 base = mix(uDeepColor, uShallowColor, clamp(0.22 + band * 0.45, 0.0, 1.0));
   base *= mix(0.82, 1.0, sh);
   vec3 col = mix(base, refl * 1.04, clamp(fres, 0.0, 0.94));
   vec3 H = normalize(L + V);
   float ndh = max(dot(N, H), 0.0);
-  float spec = pow(ndh, 420.0) * 4.5 + pow(ndh, 56.0) * 0.22;
-  col += uSunColor * spec * (0.25 + 0.75 * sh);
+  float spec = pow(ndh, 520.0) * 5.0 + pow(ndh, 64.0) * 0.25;
+  float glint = pow(ndh, 1100.0) * (0.55 + 0.45 * sin(p.x * 2.3 + p.y * 1.7 + t * 3.0)) * 5.0;
+  col += uSunColor * (spec + glint) * (0.25 + 0.75 * sh);
   // Soft foam glints on crests, kept subtle so islands stay the subject.
   float crest = smoothstep(0.86, 0.99, sin(a4 * 1.3 + a2 * 1.7)) * smoothstep(0.55, 0.95, sin(a1 * 0.8 + a5 * 0.7));
-  col += vec3(0.55, 0.42, 0.30) * crest * 0.12;
+  col += vec3(0.55, 0.42, 0.30) * crest * 0.12 * open;
+  // Reactive wake: a V trail behind the stern plus bow foam, both speed-driven.
+  vec2 bd = uBoat.zw;
+  bd /= max(length(bd), 0.0001);
+  vec2 br = vec2(-bd.y, bd.x);
+  vec2 rel = p - uBoat.xy;
+  float fwd = dot(rel, bd);
+  float lat = dot(rel, br);
+  float behind = -fwd;
+  float speedF = clamp(uBoatSpeed, 0.0, 1.6);
+  float wake = 0.0;
+  if (behind > 0.0) {
+    float arm = behind * 0.36 + 0.55;
+    float armW = 0.42 + behind * 0.045;
+    float foamV = smoothstep(armW, 0.0, abs(abs(lat) - arm)) * exp(-behind * 0.042);
+    float churn = exp(-lat * lat / (0.8 + behind * 0.08)) * exp(-behind * 0.15);
+    float breaks = 0.55 + 0.45 * sin(behind * 1.15 - t * 3.6 + lat * 0.8);
+    wake = (foamV * 0.72 + churn * 0.85) * breaks;
+  }
+  float bow = 0.0;
+  if (fwd > 0.8 && fwd < 4.8) {
+    float side = abs(lat);
+    float arc = smoothstep(1.75, 1.05, side) * smoothstep(0.15, 0.65, side) * smoothstep(4.8, 3.0, fwd) * smoothstep(0.8, 2.0, fwd);
+    bow = arc * (0.65 + 0.35 * sin(t * 5.0 + fwd * 3.0));
+  }
+  float foam = clamp(wake * smoothstep(0.05, 0.55, speedF) + bow * smoothstep(0.2, 0.85, speedF), 0.0, 1.0);
+  col = mix(col, vec3(0.86, 0.84, 0.76) * (0.75 + 0.25 * sh), foam * 0.72);
   float dist = length(vWorld - uCamPos);
   float fog = 1.0 - exp(-dist * dist * uFogDensity * uFogDensity);
   col = mix(col, uFogColor, clamp(fog, 0.0, 0.90));
@@ -920,6 +961,16 @@ void main() {
         gl.uniform1f(p.u.uTime, time);
         gl.uniform1f(p.u.uFogDensity, env.fogDensity);
         gl.uniform1f(p.u.uShadowOn, 1);
+        const ws = scene.waterState;
+        if (ws) {
+          gl.uniform4f(p.u.uBoat, ws.boat[0], ws.boat[1], ws.boat[2], ws.boat[3]);
+          gl.uniform1f(p.u.uBoatSpeed, ws.speed);
+          gl.uniform4fv(p.u.uIslands, ws.islands);
+        } else {
+          gl.uniform4f(p.u.uBoat, 0, 0, 0, 1);
+          gl.uniform1f(p.u.uBoatSpeed, 0);
+          gl.uniform4fv(p.u.uIslands, new Float32Array(20));
+        }
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, targets.refl.tex);
         gl.uniform1i(p.u.uReflection, 0);

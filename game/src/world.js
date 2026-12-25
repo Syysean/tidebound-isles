@@ -5,6 +5,7 @@
   const TIDE = window.TIDE;
   const { M4, rgba, TAU, clamp, lerp, smoothstep, fbm2, wrapAngle, RNG } = TIDE;
   const Models = TIDE.Models;
+  const C = Models.C;
   const col = (h, a = 1, m = 1) => rgba(h, a, m);
 
   const ISLAND_DEFS = [
@@ -339,6 +340,44 @@
     }
   }
 
+  function buildHarborLife(mb, is, layout, glowMb) {
+    const h = layout.harbor;
+    const palettes = {
+      lantern: [['#e75d47', '#f4e8d2'], ['#2b8a9c', '#ffd15c']],
+      windmill: [['#d9a441', '#f4e8d2']],
+      ember: [['#7a3e35', '#e2bd58']],
+      shrine: [['#2f8f86', '#f4e8d2']],
+      wreck: [['#8a5a3c', '#e2bd58']],
+    }[is.id];
+    const stallAngles = is.id === 'lantern' ? [-0.17, 0.17] : [-0.16];
+    stallAngles.forEach((da, i) => {
+      const a = h.theta + da, p = polarPoint(is, a, 0.895);
+      const y = heightAt(is, p.x, p.z) - 0.05;
+      const pal = palettes[i % palettes.length];
+      Models.marketStall(mb, p.x, y, p.z, facingYaw(a), 0.82, { a: pal[0], b: pal[1] });
+    });
+    // Warm dock lamps (the additive halo makes the harbour read at dusk-like angles too).
+    const lampSpots = is.id === 'lantern' ? [[3.0, -1.25], [8.4, -1.25], [4.8, 1.25]] : [[3.2, -1.25], [Math.min(8.5, h.R * 0.18), 1.25]];
+    for (const [along, side] of lampSpots) {
+      const p = dockPos(layout, along, side, 1.15);
+      Models.lampPost(mb, p.x, p.y, p.z, 0.82, glowMb);
+    }
+    // Cargo piles at the shore end of the dock.
+    const rng = new RNG(is.seed * 31 + 7);
+    for (let i = 0; i < 4; i++) {
+      const a = h.theta + (i % 2 ? 0.09 : -0.09), p = polarPoint(is, a, 0.91 + i * 0.006);
+      const y = heightAt(is, p.x, p.z);
+      if (i % 2) mb.box([p.x, y + 0.38, p.z], [0.85, 0.85, 0.85], i % 3 ? C.wood : C.lightWood, { rotY: rng.range(0, 3) });
+      else mb.cylinder([p.x, y, p.z], 0.42, 0.42, 0.9, 8, C.wood, { topColor: C.lightWood });
+    }
+    // A small flag pole on the quay.
+    const fp = polarPoint(is, h.theta - 0.11, 0.925);
+    const fy = heightAt(is, fp.x, fp.z);
+    Models.limb(mb, [fp.x, fy, fp.z], [fp.x, fy + 5.6, fp.z], 0.09, 0.06, 5, C.darkWood);
+    mb.tri([fp.x, fy + 5.5, fp.z], [fp.x, fy + 4.6, fp.z], [fp.x + 1.7, fy + 5.05, fp.z], C.coral);
+    mb.tri([fp.x, fy + 5.5, fp.z], [fp.x + 1.7, fy + 5.05, fp.z], [fp.x, fy + 5.0, fp.z], C.gold);
+  }
+
   function buildLane(a, b, islands) {
     const ax = a.x, az = a.z, bx = b.x, bz = b.z;
     const mx = (ax + bx) / 2, mz = (az + bz) / 2;
@@ -369,6 +408,20 @@
     return { points: pts, ctrl: [best.cx, best.cz], clear: best.clear };
   }
 
+  function dockPos(L, along, side, y = 1.17) {
+    const h = L.harbor, d = h.dir, e = h.end;
+    return { x: e.x - d[0] * along + d[1] * side, z: e.z - d[1] * along - d[0] * side, y };
+  }
+
+  function buildIsletBase(mb, il, rng) {
+    mb.cylinder([il.x, -3, il.z], il.r * 1.06, il.r * 0.92, il.h + 3, 9, il.tone, { topColor: TIDE.scaleColor(il.tone, 1.12), rotY: rng.range(0, 3) });
+    mb.icosa([il.x, il.h + 0.02, il.z], il.r * 0.86, TIDE.scaleColor(il.tone, 1.12), { rng, jitter: 0.12, scale: [1, 0.07, 1] });
+    for (let i = 0; i < 5; i++) {
+      const a = rng.range(0, TAU), rr = il.r * rng.range(0.85, 1.05);
+      mb.icosa([il.x + Math.cos(a) * rr, rng.range(0.1, 1.1), il.z + Math.sin(a) * rr], il.r * rng.range(0.16, 0.28), TIDE.scaleColor(il.tone, rng.range(0.8, 1.1)), { rng, jitter: 0.3, scale: [1.1, 0.8, 1.0] });
+    }
+  }
+
   function buildWorld(gl) {
     const islands = JSON.parse(JSON.stringify(ISLAND_DEFS));
     const layout = buildLayout(islands);
@@ -383,7 +436,18 @@
       start: null, letterPickup: null, delivery: null, regattaStart: null,
       rings: [], lanes: [], lighthouses: [], landmarks: [], ringCount: 10,
       windmill: null, shrine: null, volcano: null,
+      islets: [
+        { id: 'watch-isle', x: 95, z: -70, r: 10, h: 5.2, tone: col('#6d635b') },
+        { id: 'arch-isle', x: -82, z: 58, r: 10, h: 4.4, tone: col('#77695f') },
+        { id: 'bell-shoal', x: 105, z: 82, r: 11, h: 2.2, tone: col('#5d6a66') },
+      ],
+      npcs: [], pearls: [], photoSpots: [], rivalPath: null,
+      waterIslands: new Float32Array(20),
     };
+    for (let i = 0; i < islands.length; i++) {
+      const is = islands[i];
+      world.waterIslands[i * 4] = is.center[0]; world.waterIslands[i * 4 + 1] = is.center[1]; world.waterIslands[i * 4 + 2] = is.radius; world.waterIslands[i * 4 + 3] = 0;
+    }
 
     // Harbour facts and quest points.
     world.start = { x: layout.lantern.harbor.boatStart.x, z: layout.lantern.harbor.boatStart.z, heading: layout.lantern.harbor.heading };
@@ -417,6 +481,7 @@
             const R = radiusAt(is, Math.atan2(p.z - is.center[1], p.x - is.center[0]));
             if (Math.hypot(p.x - is.center[0], p.z - is.center[1]) < R * 1.05 + 2) inWater = false;
           }
+          for (const il of world.islets) if (Math.hypot(p.x - il.x, p.z - il.z) < il.r * 1.2 + 2) inWater = false;
           if (inWater) Models.buoy(backdropMb, p.x, p.z, { scale: 0.85, colorA: '#e75d47', colorB: '#f4e8d2', flag: i % 4 === 0 ? col('#ffd15c') : null });
           acc = 0;
         }
@@ -438,6 +503,21 @@
       }
     }
 
+    // Small rock islets carry the watchtower, the Saltgate arch and the Sunken Bell.
+    {
+      const rng = new RNG(4411);
+      for (const il of world.islets) buildIsletBase(mb, il, rng);
+    }
+
+    // Rival race path: reverse of the Windmill Rise sailing lane, from Windmill dock to Lantern dock.
+    {
+      const laneToMill = world.lanes.find((l) => l.to === 'windmill');
+      const pts = laneToMill.points.slice().reverse();
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+      world.rivalPath = { points: pts, cum, total: cum[cum.length - 1] };
+    }
+
     // Island terrain, foam, props, docks and cottages; exclusions keep groves out of landmarks.
     for (const is of islands) {
       const L = layout[is.id];
@@ -449,9 +529,12 @@
         { x: L.harbor.shore.x, z: L.harbor.shore.z, r: 10 },
       ];
       if (L.beacon) excl.push({ x: L.beacon.x, z: L.beacon.z, r: 12 });
+      const extraSites = { ember: [[18, 26, 15]], shrine: [[24, 12, 15]], wreck: [[22, -30, 15]] }[is.id] || [];
+      for (const [dx, dz, r] of extraSites) excl.push({ x: is.center[0] + dx, z: is.center[1] + dz, r });
       buildIslandProps(mb, is, L, excl);
       buildHarborProps(mb, is, L);
       buildCottages(mb, is, L);
+      buildHarborLife(mb, is, L, glowStaticMb);
     }
 
     // Main landmark geometry and light sources.
@@ -473,6 +556,7 @@
       const glow = new TIDE.MeshBuilder(), beam = new TIDE.MeshBuilder();
       const ret = Models.lighthouse(mb, glow, beam, b.x, b.y, b.z, { scale: 0.66, height: 15, stripeA: Models.C.cream, stripeB: '#2b8a9c', roof: '#1d6675' });
       world.lighthouses.push({ id: 'windwatch', islandId: 'windmill', name: 'Westwatch Light', x: b.x, y: b.y, z: b.z, lamp: ret.lamp, scale: 0.66, glowMesh: glow.build(gl), beamMesh: beam.build(gl) });
+      world.landmarks.push({ id: 'westwatch-light', type: 'lighthouse', islandId: 'windmill', name: 'Westwatch Light', x: b.x, y: b.y, z: b.z });
     }
     // 3) Emberpeak volcano details plus smoke point.
     {
@@ -511,6 +595,7 @@
       const glow = new TIDE.MeshBuilder(), beam = new TIDE.MeshBuilder();
       const ret = Models.lighthouse(mb, glow, beam, b.x, b.y, b.z, { scale: 0.66, height: 15, stripeA: Models.C.cream, stripeB: '#2b8a9c', roof: '#1d6675' });
       world.lighthouses.push({ id: 'cormorant', islandId: 'wreck', name: 'Cormorant Light', x: b.x, y: b.y, z: b.z, lamp: ret.lamp, scale: 0.66, glowMesh: glow.build(gl), beamMesh: beam.build(gl) });
+      world.landmarks.push({ id: 'cormorant-light', type: 'lighthouse', islandId: 'wreck', name: 'Cormorant Light', x: b.x, y: b.y, z: b.z });
     }
 
     // Harbour mailboxes: Lantern Cay holds the letter, Windmill Rise receives it.
@@ -519,6 +604,111 @@
       Models.mailbox(mb, e.x, 1.2, e.z, 0, { color: Models.C.coral, roof: Models.C.red });
       const we = layout.windmill.harbor.end;
       Models.mailbox(mb, we.x, 1.2, we.z, 0.5, { color: '#2b8a9c', roof: '#1d6675' });
+    }
+
+    // ---------- Round-2 landmarks ----------
+    {
+      const lanternIs = islands.find((i) => i.id === 'lantern');
+      const h = layout.lantern.harbor;
+      for (const da of [-0.105, 0.105]) {
+        const c = polarPoint(lanternIs, h.theta + da, 0.925);
+        Models.harborCrane(mb, c.x, heightAt(lanternIs, c.x, c.z) - 0.25, c.z, facingYaw(h.theta), 0.8);
+      }
+      const cc = polarPoint(lanternIs, h.theta, 0.955);
+      world.landmarks.push({ id: 'harbor-cranes', type: 'crane', islandId: 'lantern', name: 'The Harbor Cranes', x: cc.x, y: heightAt(lanternIs, cc.x, cc.z), z: cc.z });
+    }
+    {
+      const il = world.islets.find((i) => i.id === 'watch-isle');
+      Models.watchtower(mb, glowStaticMb, il.x, il.h - 0.2, il.z, facingYaw(0.7), 0.92);
+      world.landmarks.push({ id: 'moonwake-watchtower', type: 'watchtower', islandId: 'sea', name: 'Moonwake Watchtower', x: il.x, y: il.h, z: il.z });
+    }
+    {
+      const il = world.islets.find((i) => i.id === 'arch-isle');
+      Models.seaArch(mb, il.x, il.h - 0.25, il.z, 0.45, 0.92, new RNG(8842));
+      world.landmarks.push({ id: 'saltgate-arch', type: 'arch', islandId: 'sea', name: 'The Saltgate Arch', x: il.x, y: il.h, z: il.z });
+    }
+    {
+      const is = islands.find((i) => i.id === 'wreck');
+      const x = is.center[0] + 22, z = is.center[1] - 30, y = heightAt(is, x, z);
+      Models.whaleboneGate(mb, x, y - 0.15, z, facingYaw(0.35), 0.95);
+      world.landmarks.push({ id: 'whalebone-gate', type: 'whalebone', islandId: 'wreck', name: 'The Whalebone Gate', x, y, z });
+    }
+    {
+      const il = world.islets.find((i) => i.id === 'bell-shoal');
+      const ret = Models.sunkenBell(mb, glowStaticMb, il.x, il.h - 0.25, il.z, 0.35, 1.0);
+      world.bell = { x: il.x, y: il.h, z: il.z, bellPos: ret.bell, name: 'The Sunken Bell' };
+      world.landmarks.push({ id: 'sunken-bell', type: 'bell', islandId: 'sea', name: 'The Sunken Bell', x: il.x, y: il.h, z: il.z });
+    }
+    {
+      const is = islands.find((i) => i.id === 'shrine');
+      const x = is.center[0] + 24, z = is.center[1] + 12, y = heightAt(is, x, z);
+      Models.crystalGrotto(mb, glowStaticMb, x, y - 0.15, z, facingYaw(0.46), 0.9);
+      world.landmarks.push({ id: 'crystal-grotto', type: 'grotto', islandId: 'shrine', name: 'The Crystal Grotto', x, y, z });
+    }
+    {
+      const is = islands.find((i) => i.id === 'ember');
+      const x = is.center[0] + 18, z = is.center[1] + 26, y = heightAt(is, x, z);
+      Models.standingStones(mb, glowStaticMb, x, y - 0.1, z, 0.95, 0.35);
+      world.landmarks.push({ id: 'tidewatchers', type: 'stones', islandId: 'ember', name: 'The Tidewatchers', x, y, z });
+    }
+
+    const LM_ORDER = ['grand-lighthouse', 'highfield-mill', 'westwatch-light', 'cinder-crown', 'tidecaller-shrine', 'broken-meridian', 'cormorant-light', 'harbor-cranes', 'moonwake-watchtower', 'saltgate-arch', 'whalebone-gate', 'sunken-bell', 'crystal-grotto', 'tidewatchers'];
+    const DISCOVER_R = { 'grand-lighthouse': 60, 'highfield-mill': 68, 'westwatch-light': 46, 'cinder-crown': 88, 'tidecaller-shrine': 78, 'broken-meridian': 90, 'cormorant-light': 46, 'harbor-cranes': 34, 'moonwake-watchtower': 48, 'saltgate-arch': 46, 'whalebone-gate': 50, 'sunken-bell': 50, 'crystal-grotto': 48, 'tidewatchers': 54 };
+    world.landmarks.sort((a, b) => LM_ORDER.indexOf(a.id) - LM_ORDER.indexOf(b.id));
+    for (const lm of world.landmarks) lm.discoverR = DISCOVER_R[lm.id] || 50;
+
+    // ---------- Ten named townsfolk at the harbours and landmarks ----------
+    {
+      const addNpc = (id, name, role, pos, look, talkR = 9) => {
+        const b = new TIDE.MeshBuilder();
+        Models.townsfolk(b, look);
+        world.npcs.push({ id, name, role, x: pos.x, y: pos.y, z: pos.z, yaw: pos.yaw || 0, talkR, mesh: b.build(gl) });
+      };
+      const dockLook = (L) => ({ x: 0, z: 0, y: 1.17, yaw: facingYaw(L.harbor.theta) });
+      const onDock = (L, along, side) => { const p = dockPos(L, along, side, 1.17); return { ...dockLook(L), x: p.x, y: 1.17, z: p.z }; };
+      addNpc('maren', 'Maren', 'Postmistress', onDock(layout.lantern, 4.1, -1.0), { coat: '#2f5d7c', trim: '#ffd36a', apron: '#f4e8d2', hat: 'kerchief', hair: '#6b3f2a', satchel: '#8a5a3c', pose: 'hold' }, 9);
+      addNpc('tomas', 'Tomas', 'Harbor Master', onDock(layout.lantern, 4.1, 1.0), { coat: '#1e6676', trim: '#f4e8d2', hat: 'tricorn', hatColor: '#18384c', beard: true, pose: 'hold', lantern: true }, 9);
+      {
+        const lh = world.lighthouses.find((l) => l.id === 'lantern'), isL = islands.find((i) => i.id === 'lantern');
+        const rx = lh.x - isL.center[0], rz = lh.z - isL.center[1], rl = Math.hypot(rx, rz) || 1, ux = rx / rl, uz = rz / rl, px = -uz, pz = ux;
+        const x = lh.x + ux * 6.5 + px * 4.5, z = lh.z + uz * 6.5 + pz * 4.5;
+        addNpc('isolde', 'Isolde', 'Lighthouse Keeper', { x, y: heightAt(isL, x, z), z, yaw: Math.atan2(ux, uz) }, { coat: '#d9a441', trim: '#7a3e2f', hat: 'cap', hatColor: '#c14d3d', lantern: true, pose: 'wave', hair: '#5a3a22' }, 13);
+      }
+      addNpc('rowan', 'Rowan', 'Windmill Elder', onDock(layout.windmill, 4.8, -0.9), { coat: '#6f7d3a', trim: '#e2bd58', hat: 'straw', beard: '#d8d0c0', pose: 'hold', apron: '#d9c6a4' }, 9);
+      addNpc('vex', 'Vex', 'Rival Captain', onDock(layout.windmill, 8.3, 0.75), { coat: '#7a2f3a', trim: '#1d3652', hat: 'tricorn', hatColor: '#1d2333', pose: 'wave', beard: true, satchel: '#3b2d25' }, 9);
+      {
+        const lh = world.lighthouses.find((l) => l.id === 'windwatch'), isW = islands.find((i) => i.id === 'windmill');
+        const rx = lh.x - isW.center[0], rz = lh.z - isW.center[1], rl = Math.hypot(rx, rz) || 1, ux = rx / rl, uz = rz / rl, px = -uz, pz = ux;
+        // Westwatch Light stands right on the shore, so Brann keeps his feet on the landward side.
+        const x = lh.x - ux * 3.2 + px * 2.0, z = lh.z - uz * 3.2 + pz * 2.0;
+        addNpc('brann', 'Brann', 'Westwatch Keeper', { x, y: Math.max(0.2, heightAt(isW, x, z)), z, yaw: Math.atan2(ux, uz) }, { coat: '#2b6b72', trim: '#ffcf57', hat: 'cap', hatColor: '#1e4e59', beard: '#8a7a6a', lantern: true, pose: 'hold' }, 9);
+      }
+      addNpc('sora', 'Sora', 'Pearl Diver', onDock(layout.shrine, 4.8, -0.8), { coat: '#2f8f86', trim: '#f4e8d2', hat: 'kerchief', hair: '#2b2a33', pose: 'hold', satchel: '#c58b2f', skin: '#c98f66' }, 9);
+      {
+        const il = world.islets.find((i) => i.id === 'bell-shoal');
+        addNpc('odo', 'Odo', 'Bell Hermit', { x: il.x + 4.2, y: il.h + 0.62, z: il.z + 0.7, yaw: Math.PI / 2 }, { coat: '#5c4b6b', trim: '#d9b45a', hat: 'hood', beard: '#cfc8ba', pose: 'hold', lantern: true, tool: 'staff' }, 11);
+      }
+      addNpc('finn', 'Finn', 'Castaway Sailor', onDock(layout.ember, 4.0, 0.72), { coat: '#8a6a4a', trim: '#e75d47', hat: 'kerchief', pose: 'wave', beard: '#5a3a22' }, 9);
+      addNpc('meg', 'Meg', 'Wreck Salvager', onDock(layout.wreck, 4.8, -0.8), { coat: '#6d4f3c', trim: '#ffc857', hat: 'straw', pose: 'hold', apron: '#8a6246', hair: '#b0a79a' }, 9);
+    }
+
+    // ---------- Tide pearls, photo viewpoints and collectibles ----------
+    {
+      const spots = [[58, 62], [125, 20], [150, 140], [40, 135], [-60, 130], [-100, -10], [-15, -140], [190, -40]];
+      world.pearls = spots.map(([x, z], i) => ({ id: 'pearl-' + (i + 1), x, z, y: 0.3, r: 9 }));
+    }
+    {
+      const defs = [
+        { id: 'photo-lighthouse', landmarkId: 'grand-lighthouse', name: 'Grand Lighthouse', island: 'lantern', theta: Math.atan2(-24, -18) + 0.42 },
+        { id: 'photo-windmill', landmarkId: 'highfield-mill', name: 'Highfield Mill', island: 'windmill', theta: Math.atan2(-20, -10) + 0.38 },
+        { id: 'photo-volcano', landmarkId: 'cinder-crown', name: 'Cinder Crown', island: 'ember', theta: Math.PI / 2 + 0.3 },
+        { id: 'photo-wreck', landmarkId: 'broken-meridian', name: 'The Broken Meridian', island: 'wreck', theta: Math.atan2(20, -18) - 0.3 },
+      ];
+      world.photoSpots = defs.map((d) => {
+        const is = islands.find((i) => i.id === d.island);
+        const p = polarPoint(is, d.theta, 1.13);
+        return { id: d.id, landmarkId: d.landmarkId, name: d.name, x: p.x, z: p.z, y: 0.15, r: 13, yaw: facingYaw(d.theta) };
+      });
     }
 
     // Distant sea stacks: a ring of silhouettes that gives the horizon depth.
@@ -546,6 +736,8 @@
       pillar: Models.pillarMesh().build(gl), envelope: Models.buildEnvelopeMesh().build(gl),
       crystal: Models.crystalMesh().build(gl), windmillBlades: Models.windmillBlades(world.windmill.scale).build(gl),
       bird: Models.birdMesh().build(gl),
+      pearlBase: Models.pearlClamMesh().build(gl), pearlGlow: Models.pearlGlowMesh().build(gl),
+      photoFrame: Models.photoFrameMesh().build(gl), dinghy: Models.dinghyMesh().build(gl),
     };
     world.boat = { wake: [0, 0.05, -3.0], mastTop: [0, 8.35, 0.35] };
     // build boat meshes separately so the glow lantern stays a distinct additive mesh
@@ -558,7 +750,7 @@
 
     // Legend and discovery data.
     world.landmarkByIsland = {};
-    for (const lm of world.landmarks) world.landmarkByIsland[lm.islandId] = lm;
+    for (const lm of world.landmarks) if (!world.landmarkByIsland[lm.islandId]) world.landmarkByIsland[lm.islandId] = lm;
     world.radiusAt = radiusAt;
     world.heightAt = heightAt;
     world.env = {
