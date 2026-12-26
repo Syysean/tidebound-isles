@@ -2,29 +2,29 @@
   {
     "name": "01-title-screen.jpg",
     "original": "screenshots/originals-1920x1080/01-title-screen.jpg",
-    "title": "Title screen — TIDEBOUND ISLES over the live archipelago vista",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; opening frame, live slow-drift start camera, menu SET SAIL / CHART / CONTROLS, feature line with real counts",
-    "view": "TIDEBOUND ISLES typography, 5 islands · 28 landmarks · 12 voyages · 10 islanders · 8 tide pearls · 5 message bottles · 4 postcard views · rival-boat race, three menu buttons"
+    "title": "Title screen — brightened live vista with round-4 feature line",
+    "capture": "1920x1080 headless Chrome, 2026-12-26; opening frame, live slow-drift start camera, brightened left gradient, menu SET SAIL / CHART / CONTROLS",
+    "view": "TIDEBOUND ISLES, feature line 5 islands · 28 landmarks · 12 voyages · 10 islanders · 8 tide pearls · 5 message bottles · 4 postcard views · walk · sail · glide · whale + lantern festival · rival-boat race, whale visible in the strait"
   },
   {
-    "name": "02-sailing-hero-hud.jpg",
-    "original": "screenshots/originals-1920x1080/02-sailing-hero-hud.jpg",
-    "title": "Sailing hero with full information HUD — dusk, beam and wake",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; Letter + Kindle the Coast done (dusk 0.69), holding W at speed, fires quest tracked, zoom 1.55",
-    "view": "compass strip, top counter row, active-voyage tracker (name/objective/distance/progress), 12-entry Voyage Log, minimap, lighthouse landmark + beam, spare sails, wake, objective pillar"
+    "name": "02-glide-hero-hud.jpg",
+    "original": "screenshots/originals-1920x1080/02-glide-hero-hud.jpg",
+    "title": "Glide hero — captain under the bright wing over Emberpeak",
+    "capture": "1920x1080 headless Chrome, 2026-12-26; real G launch from Emberpeak, 0.9 zoom, thermal lift active, full HUD live",
+    "view": "captain under the yellow/coral delta wing, Emberpeak crater and landmark below, glowing rising thermal rings, glide HUD (SPEED 15.9 m/s · ALT 45 m · THERMAL), compass, counters, tracker, 12-entry log, minimap"
   },
   {
-    "name": "03-harbor-dialogue-hud.jpg",
-    "original": "screenshots/originals-1920x1080/03-harbor-dialogue-hud.jpg",
-    "title": "Harbor close-up — Maren dialogue with dense quay props",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; letter taken, E talks to Maren at the Lantern Cay dock, full HUD visible, zoom 1.22",
-    "view": "Maren nameplate + dialogue box, harbor cranes, crates, barrels, nets, moored rowboats, pennant strings, harbor gulls, counter row 1/28 · 1/10, 12-entry Voyage Log"
+    "name": "03-festival-captain-ashore.jpg",
+    "original": "screenshots/originals-1920x1080/03-festival-captain-ashore.jpg",
+    "title": "Lantern festival — captain ashore with Maren at the harbor",
+    "capture": "1920x1080 headless Chrome, 2026-12-26; all 3 lighthouses lit, F steps ashore at Lantern Cay, E talks to Maren, orbit -0.50 zoom 1.15",
+    "view": "orange-coated captain in tricorn + red scarf on foot in the foreground, Maren nameplate + dialogue, warm lanterns rising from the harbor, festival crowd on the shore, dusk sky, full HUD"
   },
   {
     "name": "04-landmark-chart.jpg",
     "original": "screenshots/originals-1920x1080/04-landmark-chart.jpg",
-    "title": "Fullscreen chart — 28 landmarks, 11/12 voyages, route marker",
-    "capture": "1920x1080 headless Chrome, 2026-12-25; all 28 landmarks charted, 8/8 tide pearls, 5/5 message bottles, 4/4 postcards, 10/10 townsfolk, 11/12 voyages; cargo voyage tracked",
-    "view": "28-name two-column Landmark Register, TRACKED VOYAGE — Take the cargo for the Shrine, dotted route + star, Voyage Tally, legend with message bottle, compass rose, all island labels"
+    "title": "Fullscreen chart — 28 labels, glide launches, whale route and tally",
+    "capture": "1920x1080 headless Chrome, 2026-12-26; all 28 landmarks charted, 8/8 pearls, 5/5 bottles, 4/4 postcards, 10/10 townsfolk, cargo voyage tracked",
+    "view": "28-name two-column Landmark Register, TRACKED VOYAGE — Take the cargo for the Shrine route + star, Voyage Tally 28/28 · 8/8 · 5/5 · 4/4 · 10/10 · 10/12, legend with Glide launch + Whale route, compass rose"
   }
 ]
