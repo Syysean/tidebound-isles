@@ -73,7 +73,8 @@
     <div class="helm-speed"><span id="speed">0.0</span><span class="helm-unit">KNOTS</span></div>
     <div class="boost-wrap"><div class="boost-label">WIND BOOST</div><div class="boost-track"><div id="boost-fill"></div></div></div>
   </div>
-  <div id="hints"><kbd>WASD</kbd> SAIL &nbsp;·&nbsp; <kbd>SHIFT</kbd> BOOST &nbsp;·&nbsp; <kbd>E</kbd> INTERACT &nbsp;·&nbsp; <kbd>M</kbd> CHART &nbsp;·&nbsp; <kbd>H</kbd> HUD &nbsp;·&nbsp; <kbd>ESC</kbd> PAUSE</div>
+  <div id="glide-hud" class="hidden"><span class="gh-title">GLIDER</span><span class="gh-item">SPEED <b id="glide-speed">0.0 m/s</b></span><span class="gh-item">ALT <b id="glide-alt">0 m</b></span><span id="glide-thermal">THERMAL ▲</span></div>
+  <div id="hints"><kbd>WASD</kbd> SAIL &nbsp;·&nbsp; <kbd>SHIFT</kbd> BOOST &nbsp;·&nbsp; <kbd>E</kbd> INTERACT &nbsp;·&nbsp; <kbd>F</kbd> ASHORE &nbsp;·&nbsp; <kbd>G</kbd> GLIDE &nbsp;·&nbsp; <kbd>M</kbd> CHART &nbsp;·&nbsp; <kbd>H</kbd> HUD &nbsp;·&nbsp; <kbd>ESC</kbd> PAUSE</div>
 </div>
 
 <div id="start-screen" class="screen">
@@ -81,16 +82,16 @@
   <div class="start-copy">
     <div class="start-kicker">AN ORIGINAL OPEN-WORLD VOYAGE · 2026</div>
     <h1>TIDEBOUND<br><span>ISLES</span></h1>
-    <p class="start-lede">Golden hour is falling on the archipelago. Take the tiller of a small sailboat, wake five sleeping islands, chart twenty-eight landmarks, meet ten islanders, and chase the last light across the water.</p>
+    <p class="start-lede">Golden hour is falling on the archipelago. Sail a small boat, walk the harbor quays, launch a glider from the high landmarks, wake five sleeping islands, chart twenty-eight landmarks, meet ten islanders, and chase the last light across the water.</p>
     <div id="title-feature-line" class="start-points">
-      <span>5 islands</span><span>28 landmarks</span><span>12 voyages</span><span>10 islanders</span><span>8 tide pearls</span><span>5 message bottles</span><span>4 postcard views</span><span>rival-boat race</span>
+      <span>5 islands</span><span>28 landmarks</span><span>12 voyages</span><span>10 islanders</span><span>8 tide pearls</span><span>5 message bottles</span><span>4 postcard views</span><span>walk · sail · glide</span><span>whale + lantern festival</span><span>rival-boat race</span>
     </div>
     <div id="title-menu">
       <button id="start-btn" type="button"><span class="btn-small">THE TIDE IS TURNING</span><span class="btn-big">SET SAIL</span><span class="btn-key">ENTER</span></button>
       <button id="start-chart-btn" class="title-btn" type="button"><span class="tb-big">CHART</span><span class="tb-small">M · the sea chart</span></button>
       <button id="start-controls-btn" class="title-btn" type="button"><span class="tb-big">CONTROLS</span><span class="tb-small">C · show the keys</span></button>
     </div>
-    <div class="start-meta">Offline · no installs · fixed seed 20261225 · one sitting · WASD sail · E interact · H hide HUD</div>
+    <div class="start-meta">Offline · no installs · fixed seed 20261225 · WASD sail/walk · E interact · F ashore · G glide · H hide HUD</div>
   </div>
   <aside class="start-card">
     <div class="card-kicker">SHIP'S CONTROLS</div>
@@ -99,6 +100,8 @@
       <li><span class="keys"><kbd>SHIFT</kbd></span><span><b>Wind boost</b><small>hold for a burst of speed</small></span></li>
       <li><span class="keys"><kbd>E</kbd></span><span><b>Interact / talk</b><small>light, dive, photograph, talk, race</small></span></li>
       <li><span class="keys"><kbd>TAB</kbd></span><span><b>Switch course</b><small>cycle your tracked objective</small></span></li>
+      <li><span class="keys"><kbd>F</kbd></span><span><b>Step ashore / board</b><small>walk the harbor, talk to townsfolk, return to the boat</small></span></li>
+      <li><span class="keys"><kbd>G</kbd></span><span><b>Launch glider</b><small>near watchtower, Emberpeak or Grand Lighthouse</small></span></li>
       <li><span class="keys"><kbd>M</kbd></span><span><b>Open the sea chart</b><small>fullscreen map of the isles</small></span></li>
       <li><span class="keys"><kbd>H</kbd></span><span><b>Hide / show the HUD</b><small>toggle the whole information overlay</small></span></li>
       <li><span class="keys"><kbd>ESC</kbd></span><span><b>Pause</b><small>or close the chart</small></span></li>

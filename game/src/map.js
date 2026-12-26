@@ -333,6 +333,25 @@
       }
     }
 
+    // whale route and glide launches (round 4)
+    if (world.whaleRoute && world.whaleRoute.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(44,122,150,.60)'; ctx.lineWidth = 2.4; ctx.setLineDash([4, 8]);
+      ctx.beginPath();
+      world.whaleRoute.forEach((p, i) => { const q = tx(p.x, p.z); if (!i) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); });
+      ctx.stroke(); ctx.restore();
+      const q = tx(world.whaleRoute[1].x, world.whaleRoute[1].z);
+      ctx.save(); ctx.translate(q[0], q[1]); ctx.fillStyle = '#2e5870'; ctx.strokeStyle = '#163744'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(0, 0, 15, 6.5, 0.1, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-26, -8); ctx.lineTo(-23, 0); ctx.lineTo(-26, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    for (const site of world.glideSites || []) {
+      const q = tx(site.x, site.z);
+      ctx.beginPath(); ctx.moveTo(q[0], q[1] - 24); ctx.lineTo(q[0] - 9, q[1] - 12); ctx.lineTo(q[0] + 9, q[1] - 12); ctx.closePath();
+      ctx.fillStyle = '#58e4d0'; ctx.fill(); ctx.strokeStyle = '#174c58'; ctx.lineWidth = 2; ctx.stroke();
+    }
+
     // islands with contours
     for (const is of world.islands) {
       const colors = ISLAND_MAP_COLORS[is.id];
@@ -479,10 +498,11 @@
     ctx.fillText('LEGEND', x + 20, y + 32);
     const rows = [
       ['boat', 'Your boat'], ['star', 'Tracked objective'], ['ring', 'Regatta ring'], ['lane', 'Sailing lane'],
-      ['pin', 'Landmark (numbered)'], ['pearl', 'Tide pearl'], ['bottle', 'Message bottle'], ['people', 'Townsfolk / viewpoint'],
+      ['pin', 'Landmark (numbered)'], ['pearl', 'Tide pearl'], ['bottle', 'Message bottle'],
+      ['glide', 'Glide launch'], ['whale', 'Whale route'], ['people', 'Townsfolk / viewpoint'],
     ];
     rows.forEach(([kind, text], i) => {
-      const ry = y + 60 + i * 22;
+      const ry = y + 54 + i * 18.6;
       if (kind === 'boat') drawBoatIcon(ctx, x + 32, ry - 4, 0.6, 0.48);
       else if (kind === 'star') { star(ctx, x + 32, ry - 4, 9, 5, 0.45); ctx.fillStyle = '#ffd45a'; ctx.fill(); ctx.strokeStyle = '#5e361a'; ctx.lineWidth = 2; ctx.stroke(); }
       else if (kind === 'ring') { ctx.beginPath(); ctx.arc(x + 32, ry - 4, 7, 0, TAU); ctx.strokeStyle = '#a95527'; ctx.lineWidth = 3.5; ctx.stroke(); }
@@ -490,8 +510,10 @@
       else if (kind === 'pin') drawPin(ctx, x + 32, ry - 4, 8, true, 8.5);
       else if (kind === 'pearl') { ctx.beginPath(); ctx.arc(x + 32, ry - 4, 6, 0, TAU); ctx.fillStyle = '#d6fdff'; ctx.fill(); ctx.strokeStyle = '#1f6e7c'; ctx.lineWidth = 2; ctx.stroke(); }
       else if (kind === 'bottle') { ctx.beginPath(); ctx.ellipse(x + 32, ry - 4, 4.5, 7, 0.35, 0, TAU); ctx.fillStyle = '#a8fff0'; ctx.fill(); ctx.strokeStyle = '#1d7476'; ctx.lineWidth = 2; ctx.stroke(); }
+      else if (kind === 'glide') { ctx.beginPath(); ctx.moveTo(x + 32, ry - 12); ctx.lineTo(x + 25, ry - 2); ctx.lineTo(x + 39, ry - 2); ctx.closePath(); ctx.fillStyle = '#58e4d0'; ctx.fill(); ctx.strokeStyle = '#174c58'; ctx.lineWidth = 1.8; ctx.stroke(); }
+      else if (kind === 'whale') { ctx.beginPath(); ctx.ellipse(x + 31, ry - 4, 9, 4.2, 0.1, 0, TAU); ctx.fillStyle = '#2e5870'; ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 23, ry - 4); ctx.lineTo(x + 16, ry - 9); ctx.lineTo(x + 18, ry - 4); ctx.lineTo(x + 16, ry + 1); ctx.closePath(); ctx.fill(); }
       else { ctx.fillStyle = '#1f6e7c'; ctx.beginPath(); ctx.arc(x + 32, ry - 4, 5.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#7a5d3a'; ctx.lineWidth = 2; ctx.strokeRect(x + 24, ry - 10, 16, 12); }
-      ctx.font = '15px "Segoe UI", sans-serif'; ctx.fillStyle = '#3d2e1e'; ctx.textAlign = 'left';
+      ctx.font = '14px "Segoe UI", sans-serif'; ctx.fillStyle = '#3d2e1e'; ctx.textAlign = 'left';
       ctx.fillText(text, x + 54, ry + 1);
     });
     ctx.restore();

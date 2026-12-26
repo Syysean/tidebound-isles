@@ -58,6 +58,10 @@
       firesDone: false,
       cargo: { status: 'idle', timeLeft: 0 },
       bottlesDone: false,
+      onFoot: false,
+      walk: { x: 0, z: 0, y: 0, heading: 0, islandId: null, harborId: null, water: false, landingX: 0, landingZ: 0 },
+      glide: { active: false, x: 0, z: 0, y: 0, heading: 0, speed: 0, thermal: false, landed: false, siteId: null, siteName: '' },
+      festival: false, whaleSeen: false, whale: { x: 0, z: 0, y: -3, breach: 0 }, waveT: 0,
       npcHidden: new Set(),
       letter: 'pickup',
       lhDone: false,
@@ -78,7 +82,7 @@
       hudT: 0,
       dusk: 0,
       fx: { wake: [], smoke: [], embers: [], fireflies: [], sparks: [] },
-      fxAcc: { wake: 0, spray: 0, smoke: 0, ember: 0, firefly: 0, ring: 0 },
+      fxAcc: { wake: 0, spray: 0, smoke: 0, ember: 0, firefly: 0, ring: 0, whale: 0 },
     };
   }
 
@@ -100,6 +104,165 @@
     }
   }
   function npcById(id) { return world.npcs.find((n) => n.id === id); }
+  function activePos() { return S.glide.active ? S.glide : (S.onFoot ? S.walk : S.boat); }
+  function updateHints() {
+    const h = $('hints'); if (!h) return;
+    if (S.glide.active) h.innerHTML = '<kbd>A</kbd><kbd>D</kbd> STEER &nbsp;·&nbsp; <kbd>W</kbd> CLIMB &nbsp;·&nbsp; <kbd>S</kbd> DIVE &nbsp;·&nbsp; <kbd>G</kbd>/<kbd>F</kbd> BOARD WHEN LANDED &nbsp;·&nbsp; <kbd>H</kbd> HUD';
+    else if (S.onFoot) h.innerHTML = '<kbd>WASD</kbd> WALK &nbsp;·&nbsp; <kbd>E</kbd> TALK &nbsp;·&nbsp; <kbd>F</kbd> BOARD BOAT &nbsp;·&nbsp; <kbd>M</kbd> CHART &nbsp;·&nbsp; <kbd>H</kbd> HUD';
+    else h.innerHTML = '<kbd>WASD</kbd> SAIL &nbsp;·&nbsp; <kbd>SHIFT</kbd> BOOST &nbsp;·&nbsp; <kbd>E</kbd> INTERACT &nbsp;·&nbsp; <kbd>F</kbd> ASHORE &nbsp;·&nbsp; <kbd>G</kbd> GLIDE &nbsp;·&nbsp; <kbd>M</kbd> CHART &nbsp;·&nbsp; <kbd>H</kbd> HUD &nbsp;·&nbsp; <kbd>ESC</kbd> PAUSE';
+  }
+  function harborNear(x, z, maxD = 20) {
+    let best = null;
+    for (const is of world.islands) {
+      const L = world.layout[is.id], h = L.harbor;
+      const d = Math.hypot(x - h.end.x, z - h.end.z);
+      if (d <= maxD && (!best || d < best.d)) best = { is, L, h, d };
+    }
+    return best;
+  }
+  function walkGroundAt(islandId, x, z, harborId) {
+    const is = world.islands.find((i) => i.id === islandId); if (!is) return null;
+    const L = world.layout[islandId], h = L.harbor;
+    const dshore = Math.hypot(x - h.shore.x, z - h.shore.z);
+    if (dshore <= 32) {
+      const vx = h.end.x - h.shore.x, vz = h.end.z - h.shore.z;
+      const t = clamp(((x - h.shore.x) * vx + (z - h.shore.z) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+      const dd = Math.hypot(x - (h.shore.x + vx * t), z - (h.shore.z + vz * t));
+      if (dd < 2.2) return 1.22;
+    }
+    if (harborId && dshore > 32) return null;
+    const d = Math.hypot(x - is.center[0], z - is.center[1]);
+    const R = world.radiusAt(is, Math.atan2(z - is.center[1], x - is.center[0]));
+    if (d < R * 0.965) {
+      const y = world.heightAt(is, x, z);
+      if (y > -0.2) return Math.max(y, 0.12);
+    }
+    return null;
+  }
+  function stepAshore() {
+    if (S.onFoot || S.glide.active) return;
+    const hb = harborNear(S.boat.x, S.boat.z, 20);
+    if (!hb) { showToast('Bring the boat alongside a harbor dock, then press F to step ashore.', true); return; }
+    const h = hb.h;
+    const along = 2.4;
+    const wx = h.end.x - h.dir[0] * along, wz = h.end.z - h.dir[1] * along;
+    S.onFoot = true;
+    S.glide.landed = false;
+    S.walk = { x: wx, z: wz, y: 1.22, heading: h.heading, islandId: hb.is.id, harborId: hb.is.id, water: false, landingX: 0, landingZ: 0 };
+    keys.clear(); snapCamera(); updateHints();
+    showToast('Ashore at ' + hb.is.name + ' — WASD walk · E talk · F board boat', true);
+  }
+  function boardBoat() {
+    if (!S.onFoot) return;
+    const w = S.walk;
+    const d = Math.hypot(w.x - S.boat.x, w.z - S.boat.z);
+    const limit = w.water ? 240 : (w.harborId ? 26 : 26);
+    if (d > limit) { showToast('Too far from the boat — walk back to the dock or shoreline.', true); return; }
+    S.onFoot = false; S.walk.water = false; S.glide.active = false; S.glide.landed = false;
+    keys.clear(); snapCamera(); updateHints();
+    showToast('Aboard — set the sails.', false);
+  }
+  function updateWalker(dt) {
+    const w = S.walk;
+    const forward = keys.has('KeyW') || keys.has('ArrowUp');
+    const back = keys.has('KeyS') || keys.has('ArrowDown');
+    const left = keys.has('KeyA') || keys.has('ArrowLeft');
+    const right = keys.has('KeyD') || keys.has('ArrowRight');
+    const steer = (right ? 1 : 0) - (left ? 1 : 0);
+    w.heading = wrapAngle(w.heading - steer * 2.5 * dt);
+    let speed = forward ? 5.0 : (back ? -2.6 : 0);
+    if (speed !== 0) {
+      const nx = w.x + Math.sin(w.heading) * speed * dt;
+      const nz = w.z + Math.cos(w.heading) * speed * dt;
+      if (w.water) {
+        if (Math.hypot(nx - w.landingX, nz - w.landingZ) < 14) { w.x = nx; w.z = nz; }
+      } else {
+        const g = walkGroundAt(w.islandId, nx, nz, w.harborId);
+        if (g !== null) { w.x = nx; w.z = nz; }
+      }
+    }
+    if (w.water) w.y = 0.35;
+    else {
+      const g = walkGroundAt(w.islandId, w.x, w.z, w.harborId);
+      if (g !== null) w.y = damp(w.y, g, 12, dt);
+    }
+  }
+  function nearestGlideSite(x, z, maxD = 70) {
+    let best = null;
+    for (const site of world.glideSites) {
+      const d = Math.hypot(x - site.x, z - site.z);
+      if (d <= maxD && (!best || d < best.d)) best = { site, d };
+    }
+    return best ? best.site : null;
+  }
+  function tryLaunchGlide() {
+    if (S.glide.active) return;
+    if (S.onFoot) {
+      if (S.walk.water) { boardBoat(); return; }
+      showToast('Return to the boat to launch the glider.', true); return;
+    }
+    const site = nearestGlideSite(S.boat.x, S.boat.z, 70);
+    if (!site) { showToast('Sail close to Moonwake Watchtower, Emberpeak or the Grand Lighthouse to launch the glider.', true); return; }
+    S.glide = { active: true, x: site.x, z: site.z, y: site.y, heading: site.heading, speed: 15, thermal: false, landed: false, siteId: site.id, siteName: site.name };
+    S.onFoot = false; keys.clear(); snapCamera(); updateHints();
+    showToast('Glider launched from ' + site.name + ' — A/D steer · W climb · S dive', true);
+  }
+  function glideSurfaceAt(x, z) {
+    for (const is of world.islands) {
+      const L = world.layout[is.id], h = L.harbor;
+      const vx = h.end.x - h.shore.x, vz = h.end.z - h.shore.z;
+      const t = clamp(((x - h.shore.x) * vx + (z - h.shore.z) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+      const dd = Math.hypot(x - (h.shore.x + vx * t), z - (h.shore.z + vz * t));
+      if (dd < 2.2 || Math.hypot(x - h.end.x, z - h.end.z) < 2.8) return { y: 1.22, islandId: is.id, harborId: is.id, water: false };
+      const d = Math.hypot(x - is.center[0], z - is.center[1]);
+      const R = world.radiusAt(is, Math.atan2(z - is.center[1], x - is.center[0]));
+      if (d < R * 0.965) { const y = world.heightAt(is, x, z); if (y > -0.2) return { y, islandId: is.id, harborId: null, water: false }; }
+    }
+    return { y: 0.8, islandId: null, harborId: null, water: true };
+  }
+  function landGlide(surf) {
+    const g = S.glide, x = g.x, z = g.z, hd = g.heading;
+    S.glide.active = false; S.glide.landed = true;
+    S.onFoot = true;
+    if (surf.water) {
+      S.walk = { x, z, y: 0.35, heading: hd, islandId: null, harborId: null, water: true, landingX: x, landingZ: z };
+      showToast('Landed in the water — F or G to climb back aboard.', true);
+    } else {
+      S.walk = { x, z, y: Math.max(surf.y, 0.12), heading: hd, islandId: surf.islandId, harborId: surf.harborId, water: false, landingX: x, landingZ: z };
+      showToast(surf.harborId ? 'Touched down on the harbor deck — F to board.' : 'Landed on ' + world.islands.find((i) => i.id === surf.islandId).name + ' — F to board near the boat.', true);
+    }
+    keys.clear(); snapCamera(); updateHints();
+  }
+  function updateGlide(dt) {
+    const g = S.glide; if (!g.active) return;
+    const climb = keys.has('KeyW') || keys.has('ArrowUp');
+    const dive = keys.has('KeyS') || keys.has('ArrowDown');
+    const left = keys.has('KeyA') || keys.has('ArrowLeft');
+    const right = keys.has('KeyD') || keys.has('ArrowRight');
+    const steer = (right ? 1 : 0) - (left ? 1 : 0);
+    // Same heading convention as the boat: A (port/left) increases heading, D (starboard/right) decreases it.
+    g.heading = wrapAngle(g.heading - steer * 1.15 * dt);
+    const targetSpeed = 16 + (dive ? 7 : 0) - (climb ? 3 : 0);
+    g.speed = damp(g.speed, targetSpeed, 2.2, dt);
+    let vy = -2.2;
+    if (climb) vy += 5.8;
+    if (dive) vy -= 4.2;
+    const thermal = Math.hypot(g.x - 160, g.z + 160) < 36 && g.y < 68;
+    if (thermal) vy += 5.6;
+    g.thermal = thermal;
+    g.y = Math.min(78, g.y + vy * dt);
+    g.x = clamp(g.x + Math.sin(g.heading) * g.speed * dt, -420, 420);
+    g.z = clamp(g.z + Math.cos(g.heading) * g.speed * dt, -420, 420);
+    const surf = glideSurfaceAt(g.x, g.z);
+    if (g.y <= Math.max(0.8, surf.y + 0.45)) landGlide(surf);
+  }
+  function whaleAt(time) {
+    const pts = world.whaleRoute; if (!pts || pts.length < 2) return { x: 0, z: 0, y: -9, heading: 0, breach: 0 };
+    const f = ((time * 0.011) % 1 + 1) % 1, u = f * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(u)), t = u - i;
+    const a = pts[i], b = pts[i + 1];
+    const cyc = ((time * 0.085) % 1 + 1) % 1, breach = Math.max(0, Math.sin(cyc * TAU));
+    return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), y: -3.2 + Math.pow(breach, 1.8) * 7.2, heading: Math.atan2(b.x - a.x, b.z - a.z), breach };
+  }
 
   // ---------- camera ----------
   function startCamera(t) {
@@ -119,6 +282,29 @@
     return g;
   }
   function desiredChase() {
+    if (S.glide.active) {
+      const g = S.glide, h = g.heading, fx = Math.sin(h), fz = Math.cos(h);
+      const dist = 17.5 * S.cam.zoom, side = Math.sin(S.cam.orbit) * dist;
+      const rx = Math.cos(h), rz = -Math.sin(h);
+      const px = g.x - fx * dist * Math.cos(S.cam.orbit) + rx * side;
+      const pz = g.z - fz * dist * Math.cos(S.cam.orbit) + rz * side;
+      let py = g.y + 4.8 + S.cam.pitch * 8;
+      const gy = groundAt(px, pz);
+      if (gy > -50) py = Math.max(py, gy + 3);
+      return { pos: [px, py, pz], target: [g.x + fx * 4.5, g.y - 1.2 + S.cam.pitch * 2 + (S.cam.aim || 0), g.z + fz * 4.5], fov: 62, near: 0.25, far: 1700 };
+    }
+    if (S.onFoot) {
+      const w = S.walk, h = w.heading, fx = Math.sin(h), fz = Math.cos(h);
+      const dist = 11.5 * S.cam.zoom, height = (5.0 + S.cam.pitch * 6) * Math.sqrt(S.cam.zoom);
+      const ox = -fx * dist, oz = -fz * dist;
+      const c = Math.cos(S.cam.orbit), s = Math.sin(S.cam.orbit);
+      const rx = ox * c + oz * s, rz = -ox * s + oz * c;
+      const px = w.x + rx, pz = w.z + rz;
+      let py = w.y + height;
+      const gy = groundAt(px, pz);
+      if (gy > -50) py = Math.max(py, gy + 2.2);
+      return { pos: [px, py, pz], target: [w.x + fx * 1.8, w.y + 1.35 + (S.cam.aim || 0), w.z + fz * 1.8], fov: 56, near: 0.25, far: 1700 };
+    }
     const b = S.boat;
     const h = b.heading, fx = Math.sin(h), fz = Math.cos(h);
     const dist = 24.5 * S.cam.zoom;
@@ -253,7 +439,8 @@
   // ---------- interaction & quest actions ----------
   function distXZ(ax, az, bx, bz) { return Math.hypot(ax - bx, az - bz); }
   function findInteraction() {
-    const b = S.boat;
+    if (S.glide.active) return null;
+    const b = S.onFoot ? S.walk : S.boat;
     let best = null;
     const consider = (id, text, x, z, r, action, prio = 0) => {
       const d = distXZ(b.x, b.z, x, z);
@@ -262,6 +449,13 @@
         if (!best || score < best.score) best = { id, text, action, d, score };
       }
     };
+    if (S.onFoot) {
+      for (const npc of world.npcs) {
+        if (S.npcHidden.has(npc.id)) continue;
+        consider('talk:' + npc.id, 'Talk to ' + npc.name, npc.x, npc.z, 5.6, () => talkNpc(npc.id));
+      }
+      return best;
+    }
     if (S.letter === 'pickup') consider('pickup', "Collect the Postmaster's letter", world.letterPickup.x, world.letterPickup.z, 12, doPickup);
     if (S.letter === 'deliver') consider('deliver', 'Deliver the letter to Windmill Rise', world.delivery.x, world.delivery.z, 13, doDeliver);
     for (const lh of world.lighthouses) if (!S.lit.has(lh.id)) consider('light:' + lh.id, 'Light the ' + lh.name, lh.x, lh.z, 22, () => lightLighthouse(lh.id), 8);
@@ -310,8 +504,10 @@
     spawnBurst(lh.lamp[0], lh.lamp[1], lh.lamp[2], 44, [1, 0.78, 0.3]);
     if (S.lit.size >= 3 && !S.lhDone) {
       S.lhDone = true;
+      S.festival = true;
       audio.chime('big');
       showBanner('Kindle the Coast', 'All three lights burn over the isles.');
+      showToast('Lantern Festival — lanterns are rising from every harbor!', true);
       afterQuestComplete('lighthouses');
     }
     updateQuestUI();
@@ -528,7 +724,7 @@
   }
 
   function getTarget() {
-    const b = S.boat;
+    const b = activePos();
     if (S.tracked === 'letter') {
       if (S.letter === 'pickup') return { x: world.letterPickup.x, z: world.letterPickup.z, y: 2.1, pillarY: 0.6, pillarH: 26, label: "Collect the letter · Lantern Cay", kind: 'letter' };
       if (S.letter === 'deliver') return { x: world.delivery.x, z: world.delivery.z, y: 2.1, pillarY: 0.6, pillarH: 30, label: 'Deliver the letter · Windmill Rise', kind: 'letter' };
@@ -683,6 +879,22 @@
   }
   function updateAmbientFx(dt) {
     S.windAngle += dt * (0.52 + 0.1 * Math.sin(S.time * 0.37));
+    const wh = whaleAt(S.time);
+    S.whale = { x: wh.x, z: wh.z, y: wh.y, breach: wh.breach };
+    if (wh.breach > 0.55) {
+      S.fxAcc.whale += dt * 28;
+      while (S.fxAcc.whale >= 1) {
+        S.fxAcc.whale -= 1;
+        S.fx.sparks.push({ x: wh.x + fxRng.range(-1.2, 1.2), y: wh.y + 1.7, z: wh.z + fxRng.range(-1.2, 1.2), vx: fxRng.range(-2.4, 2.4), vy: fxRng.range(3.5, 7.0), vz: fxRng.range(-2.4, 2.4), life: fxRng.range(0.7, 1.5), maxLife: 1.5, size0: fxRng.range(0.18, 0.38), size1: 0.02, r: 0.78, g: 0.93, b: 0.98, alpha0: 0.9, gravity: 6.0, drag: 0.1 });
+      }
+    }
+    if (S.mode === 'playing' && !S.whaleSeen && wh.breach > 0.45) {
+      const ap = activePos();
+      if (Math.hypot(ap.x - wh.x, ap.z - wh.z) < 85) {
+        S.whaleSeen = true;
+        showToast(world.whaleName + ' breaches off the bow!', true);
+      }
+    }
     if (world.volcano) {
       const v = world.volcano;
       S.fxAcc.smoke += dt * 5.2;
@@ -839,6 +1051,7 @@
       if (S.landmarks.has(lm.id)) continue;
       if (distXZ(S.boat.x, S.boat.z, lm.x, lm.z) < lm.discoverR) {
         S.landmarks.add(lm.id);
+        S.waveT = 1.4;
         showToast('Landmark charted — ' + lm.name + ' (' + S.landmarks.size + ' / ' + world.landmarks.length + ')', true);
         audio.chime('quest');
         spawnBurst(lm.x, lm.y + 3, lm.z, 22, [1, 0.82, 0.35]);
@@ -885,6 +1098,36 @@
       { mesh: world.meshes.clouds, model: ID, shadow: false, reflection: true },
       { mesh: world.meshes.boat, model: boatModel, shadow: true, reflection: true },
     ];
+    // Round-4 captain at the helm, with a wind-driven scarf; visible from the chase camera.
+    if (!S.onFoot && !S.glide.active) {
+      const capMesh = S.waveT > 0 ? world.meshes.captainWave : world.meshes.captain;
+      const capModel = M4.multiply(boatModel, M4.model([0.38, 0.84, -1.24], 0, 0, Math.sin(time * 1.2) * 0.03, 1.0));
+      opaque.push({ mesh: capMesh, model: capModel, shadow: true, reflection: true });
+      const flap = Math.sin(time * 6.0) * (0.14 + Math.min(0.35, Math.abs(b.speed) * 0.025));
+      const scarfModel = M4.multiply(boatModel, M4.multiply(M4.translate(0.36, 2.82, -1.24), M4.rotateY(flap - 0.15)));
+      opaque.push({ mesh: world.meshes.captainScarf, model: scarfModel, shadow: false, reflection: true });
+    }
+    // Captain on foot / treading water after a glide landing.
+    if (S.onFoot) {
+      const w = S.walk;
+      const moving = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD');
+      const walkBob = moving ? Math.abs(Math.sin(time * 9.5)) * 0.06 : Math.sin(time * 1.6) * 0.015;
+      const capMesh = S.waveT > 0 ? world.meshes.captainWave : world.meshes.captainWalk;
+      const wm = M4.model([w.x, w.y + walkBob, w.z], w.heading, 0, Math.sin(time * 9.5) * (moving ? 0.035 : 0.01), 1.0);
+      opaque.push({ mesh: capMesh, model: wm, shadow: true, reflection: true });
+      const flap = Math.sin(time * 5.6) * (0.16 + (moving ? 0.18 : 0));
+      const sm = M4.multiply(M4.model([w.x, w.y + walkBob, w.z], w.heading, 0, 0, 1.0), M4.multiply(M4.translate(0, 1.98, 0), M4.rotateY(flap - 0.1)));
+      opaque.push({ mesh: world.meshes.captainScarf, model: sm, shadow: false, reflection: true });
+    }
+    // The glider: bright delta wing with the captain hanging underneath.
+    if (S.glide.active) {
+      const g = S.glide;
+      const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      const climb = keys.has('KeyW') || keys.has('ArrowUp');
+      const dive = keys.has('KeyS') || keys.has('ArrowDown');
+      const gm = M4.model([g.x, g.y, g.z], g.heading, (climb ? -0.10 : 0) + (dive ? 0.14 : 0) + Math.sin(time * 1.6) * 0.015, -steer * 0.28 + Math.sin(time * 1.2) * 0.02, 1.0);
+      opaque.push({ mesh: world.meshes.glider, model: gm, shadow: true, reflection: true, emissiveMul: 0.45 });
+    }
     // Moored rowboats and ambient sails — small signs of a living archipelago.
     for (const mb of world.mooredBoats) {
       const mm = M4.model([mb.x, mb.y + Math.sin(time * 1.5 + mb.phase) * 0.05, mb.z], mb.yaw, 0, Math.sin(time * 1.2 + mb.phase) * 0.035, 1);
@@ -909,6 +1152,22 @@
       const npcModel = M4.model([npc.x, npc.y + Math.sin(time * 1.7 + i * 1.3) * 0.015, npc.z], npc.yaw, 0, 0, 1);
       opaque.push({ mesh: npc.mesh, model: npcModel, shadow: true, reflection: true });
     });
+    // Lantern-festival crowd gathering at the shore end of every dock.
+    if (S.festival) {
+      for (let hi = 0; hi < world.islands.length; hi++) {
+        const is = world.islands[hi], h = world.layout[is.id].harbor;
+        for (let j = 0; j < 3; j++) {
+          const a = h.theta + (j - 1) * 0.17;
+          const R = world.radiusAt(is, a);
+          const x = is.center[0] + Math.cos(a) * R * 0.955;
+          const z = is.center[1] + Math.sin(a) * R * 0.955;
+          const y = Math.max(0.3, world.heightAt(is, x, z));
+          const npc = world.npcs[(hi * 3 + j) % world.npcs.length];
+          const cm = M4.model([x, y + Math.sin(time * 1.8 + hi + j) * 0.02, z], Math.PI / 2 - a + (j - 1) * 0.2, 0, 0, 1);
+          opaque.push({ mesh: npc.mesh, model: cm, shadow: true, reflection: true });
+        }
+      }
+    }
     // Rival boat Nightjar, tinted cold blue against the player's warm sails.
     if (S.rival.status === 'racing') {
       const rv = S.rival;
@@ -1001,6 +1260,25 @@
       if (!S.fires.has(f.id)) continue;
       glow.push({ mesh: world.meshes.pearlGlow, model: M4.translate(f.x, f.y + 1.6, f.z), intensity: 1.1, pulse: 1.2 });
     }
+    // Emberpeak thermals: rising glowing rings around the volcano.
+    for (let i = 0; i < 3; i++) {
+      const ty = 13 + ((time * 2.4 + i * 7) % 27);
+      const tm = M4.multiply(M4.translate(160, ty, -160), M4.rotateY(time * 0.15 + i * 0.8));
+      glow.push({ mesh: world.meshes.ringGlow, model: tm, intensity: 0.45, pulse: 0.6 });
+    }
+    // Lantern festival: warm lanterns rising from every harbor.
+    if (S.festival) {
+      for (let hi = 0; hi < world.islands.length; hi++) {
+        const h = world.layout[world.islands[hi].id].harbor;
+        for (let j = 0; j < 6; j++) {
+          const lx = h.end.x + (j - 2.5) * 1.4 + Math.cos(time * 0.3 + j * 1.7 + hi) * 1.8;
+          const lz = h.end.z + Math.sin(time * 0.27 + j * 1.3 + hi) * 2.6;
+          const ly = 2.4 + ((time * 0.7 + j * 2.5 + hi * 1.3) % 20);
+          const lm = M4.multiply(M4.translate(lx, ly, lz), M4.scale(0.65, 0.65, 0.65));
+          glow.push({ mesh: world.meshes.festivalLantern, model: lm, intensity: 1.25, pulse: 0.55 });
+        }
+      }
+    }
     const target = getTarget();
     if (target && renderOpts.pillar !== false) {
       const pm = M4.multiply(M4.translate(target.x, target.pillarY === undefined ? target.y : target.pillarY, target.z), M4.scale(1, target.pillarH || 40, 1));
@@ -1028,6 +1306,14 @@
         }
       }
     }
+    // The Lantern Whale surfacing on its strait route.
+    {
+      const wh = whaleAt(time);
+      if (wh.y > -2.2) {
+        const wm = M4.model([wh.x, wh.y, wh.z], wh.heading, Math.sin(time * 1.4) * 0.08, Math.sin(time * 1.1) * 0.06, 1.0);
+        opaque.push({ mesh: world.meshes.whale, model: wm, shadow: true, reflection: true });
+      }
+    }
     const alphaList = renderList(S.fx.wake).concat(renderList(S.fx.smoke));
     const addList = renderList(S.fx.embers).concat(renderList(S.fx.fireflies)).concat(renderList(S.fx.sparks));
     let focus;
@@ -1041,10 +1327,11 @@
   function updateNpcLabels(cam) {
     if (!npcLabels.length) return;
     let nearest = null, nearestD2 = 1e12;
+    const ap = activePos();
     for (const item of npcLabels) {
       const npc = item.npc;
-      if (S.mode !== 'playing' || S.npcHidden.has(npc.id)) continue;
-      const d2 = (npc.x - S.boat.x) ** 2 + (npc.z - S.boat.z) ** 2;
+      if (S.mode !== 'playing' || S.glide.active || S.npcHidden.has(npc.id)) continue;
+      const d2 = (npc.x - ap.x) ** 2 + (npc.z - ap.z) ** 2;
       if (d2 < nearestD2) { nearestD2 = d2; nearest = item; }
     }
     for (const item of npcLabels) {
@@ -1137,7 +1424,8 @@
     if (S.hudT < 0.08) return;
     S.hudT = 0;
     const b = S.boat;
-    $('speed').textContent = (Math.abs(b.speed) * 0.55).toFixed(1);
+    const p = activePos();
+    $('speed').textContent = (S.glide.active ? 0 : (S.onFoot ? 0 : Math.abs(b.speed) * 0.55)).toFixed(1);
     $('boost-fill').style.width = Math.round(b.boost * 100) + '%';
     $('landmark-count').textContent = S.landmarks.size + ' / ' + world.landmarks.length;
     $('pearl-count').textContent = S.pearls.size + ' / ' + world.pearls.length;
@@ -1146,9 +1434,9 @@
     $('npc-count').textContent = S.metNpcs.size + ' / ' + world.npcs.length;
     const target = getTarget();
     if (target) {
-      const dx = target.x - b.x, dz = target.z - b.z;
-      const rightComp = dz * Math.sin(b.heading) - dx * Math.cos(b.heading);
-      const fwdComp = dx * Math.sin(b.heading) + dz * Math.cos(b.heading);
+      const dx = target.x - p.x, dz = target.z - p.z;
+      const rightComp = dz * Math.sin(p.heading) - dx * Math.cos(p.heading);
+      const fwdComp = dx * Math.sin(p.heading) + dz * Math.cos(p.heading);
       $('obj-arrow').style.transform = 'rotate(' + Math.atan2(rightComp, fwdComp) + 'rad)';
       $('obj-label').textContent = target.label;
       $('obj-dist').textContent = Math.round(Math.hypot(dx, dz)) + ' m';
@@ -1168,6 +1456,16 @@
       $('race-ring').textContent = 'TO SHRINE OF TIDES';
       $('race-time').textContent = fmtTime(S.cargo.timeLeft);
     } else rh.classList.add('hidden');
+    const glideHud = $('glide-hud');
+    if (glideHud) {
+      glideHud.classList.toggle('hidden', !S.glide.active);
+      if (S.glide.active) {
+        $('glide-speed').textContent = S.glide.speed.toFixed(1) + ' m/s';
+        $('glide-alt').textContent = Math.round(Math.max(0, S.glide.y)) + ' m';
+        $('glide-thermal').classList.toggle('on', !!S.glide.thermal);
+      }
+    }
+    $('helm').classList.toggle('hidden', !!S.dialogue || S.onFoot || S.glide.active);
     if (S.dialogue) $('prompt').classList.add('hidden');
     else if (S.interaction) { $('prompt').classList.remove('hidden'); $('prompt-text').textContent = S.interaction.text; }
     else $('prompt').classList.add('hidden');
@@ -1177,14 +1475,16 @@
   }
 
   function makeMapState() {
+    const p = activePos();
     return {
       world,
-      player: { x: S.boat.x, z: S.boat.z, heading: S.boat.heading },
+      player: { x: p.x, z: p.z, heading: p.heading },
       discovered: S.discovered, lit: S.lit,
       regatta: { active: S.reg.status === 'running', index: S.reg.index },
       target: getTarget(),
       landmarks: S.landmarks, pearls: S.pearls, photos: S.photos, metNpcs: S.metNpcs,
       bottles: S.bottles, fires: S.fires,
+      festival: S.festival,
       questsDone: QUEST_ORDER.filter(isDone).length,
     };
   }
@@ -1219,6 +1519,7 @@
     $('hud').classList.add('fade-in');
     audio.start();
     showToast('Twelve voyages await — follow the golden pillar to the Lantern Cay dock.', true);
+    updateHints();
     updateQuestUI();
   }
   function pauseGame() {
@@ -1237,8 +1538,9 @@
     $('quest-banner').classList.add('hidden'); $('race-hud').classList.add('hidden');
     $('dialogue-box').classList.add('hidden'); $('helm').classList.remove('hidden'); $('hints').classList.remove('hidden');
     $('photo-flash').classList.remove('go');
+    $('glide-hud').classList.add('hidden');
     $('toast-host').innerHTML = '';
-    S.mode = 'playing'; audio.start(); snapCamera(); updateQuestUI();
+    S.mode = 'playing'; audio.start(); snapCamera(); updateHints(); updateQuestUI();
   }
 
   function onKeyDown(e) {
@@ -1268,8 +1570,18 @@
       if (e.code === 'Escape') { pauseGame(); return; }
       if (e.code === 'KeyM') { openMap(); return; }
       if (e.code === 'KeyH') { toggleHud(); return; }
+      if (e.code === 'KeyTab') { cycleTracked(); return; }
       if (e.code === 'Tab') { cycleTracked(); return; }
       if (e.code === 'KeyE') { doInteract(); return; }
+      if (e.code === 'KeyF') {
+        if (S.onFoot) boardBoat(); else if (!S.glide.active) stepAshore();
+        return;
+      }
+      if (e.code === 'KeyG') {
+        if (S.onFoot) { if (S.walk.water || S.glide.landed) boardBoat(); else tryLaunchGlide(); }
+        else if (!S.glide.active) tryLaunchGlide();
+        return;
+      }
       keys.add(e.code);
     }
   }
@@ -1304,7 +1616,9 @@
   // ---------- main loop ----------
   function update(dt) {
     S.time += dt;
+    S.waveT = Math.max(0, S.waveT - dt);
     S.dusk += ((S.lhDone ? 0.7 : 0) - S.dusk) * Math.min(1, dt * 0.7);
+    S.festival = S.lhDone;
     for (let i = 0; i < S.lighthouseAngles.length; i++) S.lighthouseAngles[i] += dt * (0.30 + i * 0.04);
     updateFx(dt);
     if (S.dialogue) {
@@ -1313,7 +1627,24 @@
       updateHUD(dt);
       return;
     }
+    if (S.glide.active) {
+      updateGlide(dt);
+      updateCamera(dt);
+      S.interaction = null;
+      updateHUD(dt);
+      return;
+    }
+    if (S.onFoot) {
+      updateWalker(dt);
+      updateCamera(dt);
+      S.interaction = findInteraction();
+      updateHUD(dt);
+      return;
+    }
     updateBoat(dt);
+    for (const npc of world.npcs) {
+      if (!S.npcHidden.has(npc.id) && Math.hypot(S.boat.x - npc.x, S.boat.z - npc.z) < 11) { S.waveT = Math.max(S.waveT, 0.55); break; }
+    }
     updateRegatta(dt);
     updateRival(dt);
     updateCastaway();
@@ -1352,6 +1683,10 @@
       rival: { status: S.rival.status, traveled: +S.rival.traveled.toFixed(1), done: S.rivalDone },
       rivalDone: S.rivalDone, photosDone: S.photosDone,
       hudOn, dusk: +S.dusk.toFixed(2),
+      onFoot: S.onFoot,
+      walk: { x: +S.walk.x.toFixed(1), z: +S.walk.z.toFixed(1), y: +S.walk.y.toFixed(2), heading: +S.walk.heading.toFixed(3), islandId: S.walk.islandId, harborId: S.walk.harborId, water: S.walk.water },
+      glide: { active: S.glide.active, x: +S.glide.x.toFixed(1), z: +S.glide.z.toFixed(1), y: +S.glide.y.toFixed(1), heading: +S.glide.heading.toFixed(3), speed: +S.glide.speed.toFixed(1), thermal: S.glide.thermal, landed: S.glide.landed, siteId: S.glide.siteId },
+      festival: S.festival, whaleSeen: S.whaleSeen, whale: { x: +S.whale.x.toFixed(1), z: +S.whale.z.toFixed(1), y: +S.whale.y.toFixed(1), breach: +S.whale.breach.toFixed(2) },
       dialogue: S.dialogue ? { npcId: S.dialogue.npcId, index: S.dialogue.index, lines: S.dialogue.lines.length } : null,
       prompt: S.interaction ? S.interaction.text : null,
       questsDone: QUEST_ORDER.filter(isDone),
@@ -1392,10 +1727,11 @@
       world,
       start: startGame, reset: resetGame, pause: pauseGame, resume: resumeGame,
       openMap, closeMap, interact: doInteract, cycleTracked, toggleHud, toggleControls,
+      stepAshore, boardBoat, launchGlide: tryLaunchGlide, whaleAt,
       teleport(x, z, heading) { S.boat.x = x; S.boat.z = z; if (heading !== undefined) S.boat.heading = heading; S.boat.speed = 0; snapCamera(); S.interaction = findInteraction(); },
       setCamera(o) { if (o.orbit !== undefined) S.cam.orbit = o.orbit; if (o.pitch !== undefined) S.cam.pitch = o.pitch; if (o.zoom !== undefined) S.cam.zoom = o.zoom; if (o.aim !== undefined) S.cam.aim = o.aim; snapCamera(); },
       setRender(o) { if (o.bloom !== undefined) renderOpts.bloom = o.bloom; if (o.exposure !== undefined) renderOpts.exposure = o.exposure; if (o.shadows !== undefined) renderOpts.shadows = o.shadows; if (o.water !== undefined) renderOpts.water = o.water; if (o.pillar !== undefined) renderOpts.pillar = o.pillar; },
-      setDusk(v) { S.dusk = v; },
+      setDusk(v) { S.dusk = v; }, setTime(v) { S.time = v; },
       press(code) { keys.add(code); }, release(code) { keys.delete(code); }, clearKeys() { keys.clear(); },
       ambientPositions() { return world.ambientBoats.map((ab, i) => { const p = laneSample(world.lanes[ab.lane], ab.phase + ab.dir * S.time * ab.speed); return { i, x: +p.x.toFixed(1), z: +p.z.toFixed(1) }; }); },
       win(s) { S.reg.status = 'running'; S.reg.index = s === undefined ? S.reg.index : s; },

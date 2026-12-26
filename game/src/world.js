@@ -524,6 +524,7 @@
       npcs: [], pearls: [], photoSpots: [], rivalPath: null,
       bottles: [], signalFires: [], mooredBoats: [], ambientBoats: [],
       cargoPickup: null, cargoDrop: null,
+      glideSites: [], whaleRoute: [], whaleName: 'The Lantern Whale',
       waterIslands: new Float32Array(20),
     };
     for (let i = 0; i < islands.length; i++) {
@@ -917,7 +918,11 @@
       pearlBase: Models.pearlClamMesh().build(gl), pearlGlow: Models.pearlGlowMesh().build(gl),
       photoFrame: Models.photoFrameMesh().build(gl), dinghy: Models.dinghyMesh().build(gl),
       bottle: Models.messageBottleMesh().build(gl),
+      captain: Models.captainMesh('helm').build(gl), captainWave: Models.captainMesh('wave').build(gl),
+      captainWalk: Models.captainMesh('walk').build(gl),
+      captainScarf: Models.captainScarfMesh().build(gl), glider: Models.gliderMesh().build(gl), whale: Models.whaleMesh().build(gl),
       signalFlame: (() => { const b = new TIDE.MeshBuilder(); b.cone([0, 0, 0], 0.68, 1.45, 6, col('#ffb03a'), 1.8); b.cone([0, 0.25, 0], 0.32, 0.95, 5, col('#fff08a'), 2.2); return b.build(gl); })(),
+      festivalLantern: (() => { const b = new TIDE.MeshBuilder(); b.icosa([0, 0, 0], 0.42, [1.0, 0.56, 0.2, 1], { jitter: 0.06, emissive: 1.7 }); b.box([0, -0.42, 0], [0.09, 0.24, 0.09], [0.5, 0.2, 0.1, 1]); return b.build(gl); })(),
       cargo: (() => { const b = new TIDE.MeshBuilder(); b.box([0, 0.36, 0], [1.35, 0.72, 1.0], C.wood); b.box([0.62, 0.86, 0.1], [0.62, 0.62, 0.62], C.lightWood, { rotY: 0.3 }); b.box([-0.35, 1.0, -0.15], [0.5, 0.5, 0.5], C.wood, { rotY: -0.2 }); b.box([0, 0.74, 0], [1.42, 0.08, 1.05], col('#e7c46a')); return b.build(gl); })(),
     };
     world.boat = { wake: [0, 0.05, -3.0], mastTop: [0, 8.35, 0.35] };
@@ -927,6 +932,17 @@
       world.boat = Models.boat(bm, gm);
       world.meshes.boat = bm.build(gl);
       world.meshes.boatGlow = gm.build(gl);
+    }
+
+    // Round-4 glide launch sites and the whale's route through the open strait.
+    {
+      const emberIs = islands.find((i) => i.id === 'ember');
+      world.glideSites = [
+        { id: 'moonwake', name: 'Moonwake Watchtower', x: 95, z: -70, y: 21.5, heading: -1.2 },
+        { id: 'emberpeak', name: 'Emberpeak', x: 160, z: -172, y: Math.max(38, heightAt(emberIs, 160, -172) + 8), heading: 0.0 },
+        { id: 'grand-lighthouse', name: 'Grand Lighthouse', x: -18, z: -24, y: 41, heading: 0.64 },
+      ];
+      world.whaleRoute = [{ x: 60, z: 15 }, { x: 100, z: 25 }, { x: 140, z: 45 }, { x: 170, z: 70 }];
     }
 
     // Legend and discovery data.

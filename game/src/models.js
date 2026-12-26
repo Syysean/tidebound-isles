@@ -684,28 +684,6 @@
     mb.tri([0, 8.32, 0.28], [0, 7.98, 0.28], [0, 8.14, -1.2], C.coral);
     mb.tri([0, 8.32, 0.28], [0, 8.14, -1.2], [0, 8.48, 0.28], C.red);
 
-    // The captain at the helm, scaled generously so the silhouette reads from the chase camera.
-    const cx = 0.28, cz = -1.12, baseY = 0.84;
-    const navy = C.navy;
-    mb.box([cx - 0.15, baseY + 0.38, cz], [0.2, 0.76, 0.24], col('#263c58'));
-    mb.box([cx + 0.15, baseY + 0.38, cz], [0.2, 0.76, 0.24], col('#263c58'));
-    mb.box([cx, baseY + 0.66, cz], [0.24, 0.22, 0.42], C.darkWood);
-    mb.box([cx, baseY + 1.1, cz], [0.62, 0.82, 0.42], navy);
-    mb.box([cx, baseY + 1.04, cz + 0.02], [0.66, 0.18, 0.46], C.coral);
-    mb.box([cx, baseY + 1.52, cz], [0.48, 0.16, 0.38], C.cream);
-    // arms: one on the tiller, one on the hip
-    limb(mb, [cx - 0.34, baseY + 1.42, cz], [cx - 0.5, baseY + 1.05, cz - 0.35], 0.11, 0.09, 6, navy);
-    limb(mb, [cx - 0.5, baseY + 1.05, cz - 0.35], [0.35, 1.72, -1.95], 0.085, 0.075, 6, C.cream);
-    limb(mb, [cx + 0.34, baseY + 1.42, cz], [cx + 0.56, baseY + 1.06, cz + 0.16], 0.11, 0.09, 6, navy);
-    mb.icosa([cx + 0.56, baseY + 1.02, cz + 0.18], 0.12, C.skin, { jitter: 0.05 });
-    // head and straw hat
-    mb.icosa([cx, baseY + 1.82, cz + 0.02], 0.27, C.skin, { jitter: 0.06, scale: [0.95, 1.08, 0.95] });
-    mb.cylinder([cx, baseY + 1.99, cz + 0.02], 0.52, 0.5, 0.07, 10, col('#e9c97a'));
-    mb.cylinder([cx, baseY + 2.06, cz + 0.02], 0.29, 0.24, 0.24, 10, col('#e9c97a'), { topColor: col('#f1d58d') });
-    mb.cylinder([cx, baseY + 2.06, cz + 0.02], 0.305, 0.295, 0.08, 10, C.coral, { cap: false });
-    // scarf tail
-    mb.tri([cx + 0.28, baseY + 1.5, cz - 0.1], [cx + 0.9, baseY + 1.36, cz - 0.75], [cx + 0.34, baseY + 1.3, cz - 0.2], C.coral);
-
     // Stern lantern on a crooked post
     limb(mb, [0.55, 0.95, -3.0], [0.7, 2.0, -3.15], 0.06, 0.05, 5, C.darkWood);
     mb.box([0.7, 2.02, -3.15], [0.34, 0.42, 0.34], C.window, { emissive: 1.6 });
@@ -731,7 +709,8 @@
     const pants = asCol(opts.pants, col('#263445'));
     const skin = asCol(opts.skin, C.skin);
     const hair = asCol(opts.hair, col('#3a2a22'));
-    const p = (x, y, z) => [x * s, y * s, z * s];
+    const ox = opts.ox || 0, oy = opts.oy || 0, oz = opts.oz || 0;
+    const p = (x, y, z) => [x * s + ox, y * s + oy, z * s + oz];
     for (const sx of [-0.16, 0.16]) {
       mb.box(p(sx, 0.38, 0), [0.22 * s, 0.74 * s, 0.26 * s], pants);
       mb.box(p(sx, 0.08, 0.05), [0.25 * s, 0.18 * s, 0.38 * s], col('#2b2220'));
@@ -745,6 +724,12 @@
       limb(mb, p(0.4, 1.42, 0), p(0.62, 1.72, 0.1), 0.12 * s, 0.1 * s, 6, coat);
       limb(mb, p(0.62, 1.72, 0.1), p(0.68, 2.02, 0.12), 0.1 * s, 0.09 * s, 6, coat);
       mb.icosa(p(0.68, 2.06, 0.12), 0.13 * s, skin, { jitter: 0.05 });
+    } else if (opts.pose === 'helm') {
+      for (const sx of [-1, 1]) {
+        limb(mb, p(sx * 0.4, 1.42, 0), p(sx * 0.36, 1.2, 0.42 * s), 0.12 * s, 0.1 * s, 6, coat);
+        limb(mb, p(sx * 0.36, 1.2, 0.42 * s), p(sx * 0.24, 1.26, 0.62 * s), 0.1 * s, 0.09 * s, 6, coat);
+        mb.icosa(p(sx * 0.24, 1.28, 0.64 * s), 0.13 * s, skin, { jitter: 0.05 });
+      }
     } else if (opts.pose === 'hold') {
       limb(mb, p(0.4, 1.42, 0), p(0.55, 1.1, 0.3), 0.12 * s, 0.1 * s, 6, coat);
       mb.icosa(p(0.55, 1.06, 0.32), 0.13 * s, skin, { jitter: 0.05 });
@@ -1069,12 +1054,71 @@
     return mb;
   }
 
+  function captainMesh(pose = 'helm') {
+    const mb = new TIDE.MeshBuilder();
+    townsfolk(mb, {
+      scale: 1.22, coat: '#ff9a2e', trim: '#1b6b80', pants: '#19384f', skin: '#e2ad82', hair: '#5b3520',
+      hat: 'tricorn', hatColor: '#153753', satchel: '#7c4b2c', pose: pose === 'wave' ? 'wave' : (pose === 'helm' ? 'helm' : 'hold'),
+    });
+    mb.box([0, 1.98, 0.02], [0.64, 0.16, 0.54], col('#ff4f36'));
+    return mb;
+  }
+
+  function captainScarfMesh() {
+    const mb = new TIDE.MeshBuilder();
+    const c = col('#ff4f36'), c2 = col('#ffd05a');
+    mb.tri([0, 0, 0], [1.25, 0.12, -0.55], [0.18, 0.26, 0.05], c);
+    mb.tri([0, 0, 0], [1.25, 0.12, -0.55], [0.55, -0.05, -0.35], c2);
+    mb.tri([0, -0.02, 0], [1.55, -0.08, -0.95], [0.6, 0.16, -0.45], c);
+    return mb;
+  }
+
+  function gliderMesh() {
+    const mb = new TIDE.MeshBuilder();
+    const wingA = col('#ffd24a'), wingB = col('#ff7d52'), wingC = col('#3fd4c2'), frame = col('#1f3a4a'), bar = col('#f4e8d2');
+    const nose = [0, 0.2, 3.0], ltip = [-5.2, 0.1, -1.8], rtip = [5.2, 0.1, -1.8], tail = [0, 0.15, -1.2];
+    mb.tri(nose, ltip, tail, wingA); mb.tri(nose, tail, rtip, wingA);
+    mb.tri([-2.2, 0.18, -0.1], [-5.2, 0.1, -1.8], [-2.6, 0.16, -0.9], wingB);
+    mb.tri([2.2, 0.18, -0.1], [2.6, 0.16, -0.9], [5.2, 0.1, -1.8], wingB);
+    mb.tri([-0.8, 0.2, 1.2], [-1.7, 0.16, -0.5], [-0.7, 0.16, -0.5], wingC);
+    mb.tri([0.8, 0.2, 1.2], [0.7, 0.16, -0.5], [1.7, 0.16, -0.5], wingC);
+    limb(mb, nose, tail, 0.09, 0.06, 5, frame);
+    limb(mb, ltip, [0, 0.12, -0.5], 0.06, 0.05, 4, frame);
+    limb(mb, rtip, [0, 0.12, -0.5], 0.06, 0.05, 4, frame);
+    limb(mb, [-1.6, 0.0, -0.4], [1.6, 0.0, -0.4], 0.07, 0.06, 5, bar);
+    for (const sx of [-0.65, 0.65]) limb(mb, [sx, 0.0, -0.4], [sx * 0.5, -1.75, 0.05], 0.05, 0.04, 4, frame);
+    townsfolk(mb, {
+      scale: 0.95, ox: 0, oy: -2.55, oz: 0.05, coat: '#ff9a2e', trim: '#1b6b80', pants: '#19384f',
+      skin: '#e2ad82', hair: '#5b3520', hat: 'tricorn', hatColor: '#153753', pose: 'wave',
+    });
+    mb.tri([0.25, -1.1, 0.05], [1.2, -1.25, -0.45], [0.35, -1.25, 0.1], col('#ff4f36'));
+    limb(mb, [-1.2, -1.15, -0.3], [1.2, -1.15, -0.3], 0.06, 0.05, 5, bar);
+    return mb;
+  }
+
+  function whaleMesh() {
+    const mb = new TIDE.MeshBuilder();
+    const body = col('#2e5870'), belly = col('#cfe1dd'), fin = col('#1e4058');
+    mb.icosa([0, 0, 0], 2.3, body, { jitter: 0.07, scale: [1.15, 0.72, 2.5] });
+    mb.icosa([0, -0.55, 0.2], 1.8, belly, { jitter: 0.06, scale: [1.0, 0.5, 2.2] });
+    mb.icosa([0, 0.2, 4.8], 1.0, body, { jitter: 0.08, scale: [1.0, 0.85, 1.25] });
+    mb.icosa([0, 0.3, -5.3], 1.15, body, { jitter: 0.1, scale: [0.85, 0.55, 1.2] });
+    mb.tri([0, 0.3, -5.7], [-2.4, 0.8, -7.4], [0, 0.4, -6.6], fin);
+    mb.tri([0, 0.3, -5.7], [0, 0.4, -6.6], [2.4, 0.8, -7.4], fin);
+    mb.tri([-1.8, -0.3, 1.6], [-4.2, -0.8, 0.4], [-1.8, -0.3, 0.2], fin);
+    mb.tri([1.8, -0.3, 1.6], [1.8, -0.3, 0.2], [4.2, -0.8, 0.4], fin);
+    mb.tri([0, 1.4, -1.2], [0, 2.6, -2.0], [0, 1.3, -2.4], fin);
+    mb.icosa([-1.05, 0.35, 3.75], 0.14, col('#0c1d27'), { jitter: 0.02 });
+    mb.icosa([1.05, 0.35, 3.75], 0.14, col('#0c1d27'), { jitter: 0.02 });
+    return mb;
+  }
+
   TIDE.Models = {
     limb, frame, palmTree, roundTree, pineTree, bush, rock, cottage, dock, mailbox,
     buildEnvelopeMesh, lighthouse, windmillTower, windmillBlades, shrine, crystalMesh,
     shipwreck, buoy, ringMesh, ringGlowMesh, pillarMesh, boat, cloud, seaStack, birdMesh, C,
     townsfolk, harborCrane, watchtower, seaArch, whaleboneGate, sunkenBell, crystalGrotto,
     standingStones, pearlClamMesh, pearlGlowMesh, photoFrameMesh, dinghyMesh, marketStall, lampPost,
-    messageBottleMesh,
+    messageBottleMesh, captainMesh, captainScarfMesh, gliderMesh, whaleMesh,
   };
 })();
